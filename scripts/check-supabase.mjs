@@ -1,0 +1,73 @@
+#!/usr/bin/env node
+// Diagnoses the Supabase connection from .env — URL format, key, reachability,
+// RLS, and seed data. Run: node scripts/check-supabase.mjs
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+function loadEnv() {
+  let raw = '';
+  try {
+    raw = readFileSync(join(root, '.env'), 'utf8');
+  } catch {
+    return {};
+  }
+  const env = {};
+  for (const line of raw.split('\n')) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+    if (m) env[m[1]] = m[2].replace(/^["']|["']$/g, '').trim();
+  }
+  return env;
+}
+
+const env = loadEnv();
+const url = env.EXPO_PUBLIC_SUPABASE_URL;
+const key = env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+const problems = [];
+const ok = (m) => console.log(`  ✓ ${m}`);
+const bad = (m) => { console.log(`  ✗ ${m}`); problems.push(m); };
+
+console.log('\n1. Env values');
+if (!url) bad('EXPO_PUBLIC_SUPABASE_URL is empty in .env');
+else ok(`URL: ${url}`);
+if (!key) bad('EXPO_PUBLIC_SUPABASE_ANON_KEY is empty in .env');
+else ok(`anon key present (${key.length} chars, starts "${key.slice(0, 6)}…")`);
+
+if (url) {
+  console.log('\n2. URL format');
+  if (/\s/.test(url)) bad('URL contains a space');
+  if (/^["']|["']$/.test(env.EXPO_PUBLIC_SUPABASE_URL)) bad('URL has stray quotes');
+  if (!/^https:\/\//.test(url)) bad('URL should start with https://');
+  if (url.endsWith('/')) bad('URL has a trailing slash — remove it');
+  if (!/\.supabase\.(co|in)$/.test(url.replace(/\/$/, ''))) {
+    bad('URL should look like https://<ref>.supabase.co (are you using the dashboard URL by mistake?)');
+  } else {
+    ok('looks like a valid Supabase project URL');
+  }
+}
+
+if (url && key && problems.length === 0) {
+  console.log('\n3. Reachability + RLS + seed');
+  const headers = { apikey: key, Authorization: `Bearer ${key}` };
+  for (const table of ['events', 'profiles']) {
+    try {
+      const res = await fetch(`${url}/rest/v1/${table}?select=*`, { headers });
+      const body = await res.json().catch(() => null);
+      if (res.status === 200 && Array.isArray(body)) {
+        if (body.length === 0) bad(`${table}: reachable but EMPTY — run db/seed.sql`);
+        else ok(`${table}: ${body.length} rows readable`);
+      } else if (res.status === 401 || res.status === 403) {
+        bad(`${table}: ${res.status} — RLS is blocking the anon role. Run db/dev-policies.sql`);
+      } else {
+        bad(`${table}: HTTP ${res.status} ${JSON.stringify(body)?.slice(0, 120)}`);
+      }
+    } catch (e) {
+      bad(`${table}: could not connect — ${e.message} (URL wrong or no network?)`);
+    }
+  }
+}
+
+console.log(`\n${problems.length ? `❌ ${problems.length} problem(s) found — see above.` : '✅ Supabase looks good.'}\n`);
+process.exit(problems.length ? 1 : 0);

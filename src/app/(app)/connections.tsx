@@ -1,0 +1,173 @@
+import { Ionicons } from '@expo/vector-icons';
+import { type Href, useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { ConnectionRow } from '@/components/connection-row';
+import { Card } from '@/components/ui/card';
+import { Screen } from '@/components/ui/screen';
+import { SectionHeader } from '@/components/ui/section-header';
+import { AppText } from '@/components/ui/text';
+import { Radius, Spacing } from '@/constants/theme';
+import { CONNECTIONS } from '@/data/mock';
+import type { Connection } from '@/data/types';
+import { useTheme } from '@/hooks/use-theme';
+import { getConnections, setConnectionStatus } from '@/services/data/connections';
+
+function Stat({ value, label }: { value: number; label: string }) {
+  return (
+    <View style={styles.stat}>
+      <AppText variant="title2" rounded>
+        {value}
+      </AppText>
+      <AppText variant="caption" tone="secondary">
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
+export default function Connections() {
+  const theme = useTheme();
+  const router = useRouter();
+  const [items, setItems] = useState<Connection[]>(CONNECTIONS);
+
+  // Refetch every time the tab gains focus, so connections made on Discover
+  // show up when you switch back here (tab screens stay mounted).
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      getConnections()
+        .then((data) => active && setItems(data))
+        .catch(() => active && setItems(CONNECTIONS));
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
+
+  const incoming = useMemo(() => items.filter((c) => c.status === 'incoming'), [items]);
+  const pending = useMemo(() => items.filter((c) => c.status === 'pending'), [items]);
+  const connected = useMemo(() => items.filter((c) => c.status === 'connected'), [items]);
+
+  const accept = (id: string) => {
+    setItems((prev) => prev.map((c) => (c.id === id ? { ...c, status: 'connected' } : c))); // optimistic
+    setConnectionStatus(id, 'accepted').catch(() => {});
+  };
+  const remove = (id: string) => {
+    setItems((prev) => prev.filter((c) => c.id !== id)); // optimistic
+    setConnectionStatus(id, 'declined').catch(() => {});
+  };
+
+  return (
+    <Screen scroll>
+      <AppText variant="title1" rounded style={styles.title}>
+        Your network
+      </AppText>
+
+      <Card padded elevated style={styles.stats}>
+        <Stat value={connected.length} label="Connections" />
+        <View style={[styles.divider, { backgroundColor: theme.border }]} />
+        <Stat value={incoming.length} label="Requests" />
+        <View style={[styles.divider, { backgroundColor: theme.border }]} />
+        <Stat value={pending.length} label="Pending" />
+      </Card>
+
+      <Pressable
+        onPress={() => router.push('/import-contacts' as Href)}
+        style={({ pressed }) => [
+          styles.importRow,
+          { backgroundColor: theme.surface, borderColor: theme.border, opacity: pressed ? 0.8 : 1 },
+        ]}
+        accessibilityRole="button">
+        <View style={[styles.importIcon, { backgroundColor: '#0A66C2' }]}>
+          <Ionicons name="logo-linkedin" size={20} color="#FFFFFF" />
+        </View>
+        <View style={styles.importText}>
+          <AppText variant="callout">Import LinkedIn connections</AppText>
+          <AppText variant="footnote" tone="secondary">
+            Bring your network in from a LinkedIn export
+          </AppText>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={theme.textTertiary} />
+      </Pressable>
+
+      {incoming.length > 0 ? (
+        <View style={styles.section}>
+          <SectionHeader title="Requests" subtitle="People who want to connect with you" />
+          <Card padded>
+            {incoming.map((c, i) => (
+              <View key={c.id}>
+                {i > 0 ? <View style={[styles.rowDivider, { backgroundColor: theme.border }]} /> : null}
+                <ConnectionRow
+                  connection={c}
+                  actions={[
+                    { icon: 'checkmark', label: 'Accept', primary: true, onPress: () => accept(c.id) },
+                    { icon: 'close', label: 'Ignore', onPress: () => remove(c.id) },
+                  ]}
+                />
+              </View>
+            ))}
+          </Card>
+        </View>
+      ) : null}
+
+      {pending.length > 0 ? (
+        <View style={styles.section}>
+          <SectionHeader title="Pending" subtitle="Requests you've sent" />
+          <Card padded>
+            {pending.map((c, i) => (
+              <View key={c.id}>
+                {i > 0 ? <View style={[styles.rowDivider, { backgroundColor: theme.border }]} /> : null}
+                <ConnectionRow
+                  connection={c}
+                  caption={c.lastActivity}
+                  actions={[{ icon: 'time-outline', label: 'Waiting', onPress: () => {} }]}
+                />
+              </View>
+            ))}
+          </Card>
+        </View>
+      ) : null}
+
+      <View style={styles.section}>
+        <SectionHeader title="Connected" subtitle={`${connected.length} people in your network`} />
+        <Card padded>
+          {connected.length === 0 ? (
+            <AppText variant="subhead" tone="secondary" style={styles.emptyText}>
+              Start connecting from the Discover tab to grow your network.
+            </AppText>
+          ) : (
+            connected.map((c, i) => (
+              <View key={c.id}>
+                {i > 0 ? <View style={[styles.rowDivider, { backgroundColor: theme.border }]} /> : null}
+                <ConnectionRow connection={c} caption={c.lastActivity} />
+              </View>
+            ))
+          )}
+        </Card>
+      </View>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  title: { marginTop: Spacing.sm, marginBottom: Spacing.lg },
+  stats: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  stat: { flex: 1, alignItems: 'center', gap: 2 },
+  divider: { width: StyleSheet.hairlineWidth, height: 36 },
+  importRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    marginTop: Spacing.lg,
+    padding: Spacing.md,
+    borderRadius: Radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  importIcon: { width: 40, height: 40, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
+  importText: { flex: 1, gap: 1 },
+  section: { marginTop: Spacing.xxl, gap: Spacing.md },
+  rowDivider: { height: StyleSheet.hairlineWidth, marginLeft: 64 },
+  emptyText: { paddingVertical: Spacing.sm },
+});

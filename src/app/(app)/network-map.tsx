@@ -1,0 +1,344 @@
+import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import { type Href, useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { NetworkBreadcrumb } from '@/components/network/network-breadcrumb';
+import { NetworkGalaxy } from '@/components/network/network-galaxy';
+import { NetworkOrbit, type OrbitMember } from '@/components/network/network-orbit';
+import { PersonRelevanceRadar } from '@/components/network/person-relevance-radar';
+import { Avatar } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { AppText } from '@/components/ui/text';
+import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { useAuth } from '@/context/auth';
+import type { Constellation, NetworkEvent, Person, RelevanceScore } from '@/data/types';
+import { useTheme } from '@/hooks/use-theme';
+import { getEvents } from '@/services/data/events';
+import { getNetworkPeople } from '@/services/data/network';
+import { buildConstellations, KIND_COLOR } from '@/services/matching/clustering';
+import { relevanceScore } from '@/services/matching/relevance';
+
+type Level = 'galaxy' | 'orbit' | 'person';
+
+function formatEventDate(iso: string): string {
+  const d = new Date(iso);
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+export default function NetworkMap() {
+  const theme = useTheme();
+  const router = useRouter();
+  const { user } = useAuth();
+  const { width } = useWindowDimensions();
+
+  const [people, setPeople] = useState<Person[]>([]);
+  const [events, setEvents] = useState<NetworkEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const [level, setLevel] = useState<Level>('galaxy');
+  const [cluster, setCluster] = useState<Constellation | null>(null);
+  const [person, setPerson] = useState<Person | null>(null);
+  const [overflowOpen, setOverflowOpen] = useState(false);
+
+  // Recompute the map from fresh data whenever the tab regains focus. Drill
+  // state is preserved so tabbing away and back doesn't reset your position.
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      Promise.all([getNetworkPeople(), getEvents().catch(() => [] as NetworkEvent[])])
+        .then(([ppl, evs]) => {
+          if (!active) return;
+          setPeople(ppl);
+          setEvents(evs);
+        })
+        .finally(() => active && setLoading(false));
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
+
+  const peopleById = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
+  const scores = useMemo<Map<string, RelevanceScore>>(
+    () => new Map(user ? people.map((p) => [p.id, relevanceScore(user, p)]) : []),
+    [user, people],
+  );
+  const constellations = useMemo(() => (user ? buildConstellations(user, people) : []), [user, people]);
+
+  // Which upcoming events are relevant to each constellation — matched on the
+  // cluster's shared attribute (tag overlap, or city for location clusters).
+  const eventsByCluster = useMemo(() => {
+    const map = new Map<string, NetworkEvent[]>();
+    for (const c of constellations) {
+      const label = c.label.toLowerCase();
+      const matches = events.filter((e) =>
+        c.kind === 'location'
+          ? e.city.toLowerCase() === label || e.tags.some((t) => t.toLowerCase() === label)
+          : e.tags.some((t) => t.toLowerCase() === label),
+      );
+      if (matches.length) map.set(c.id, matches);
+    }
+    return map;
+  }, [constellations, events]);
+
+  const members: OrbitMember[] = useMemo(() => {
+    if (!cluster) return [];
+    return cluster.memberIds
+      .map((id) => {
+        const p = peopleById.get(id);
+        return p ? { person: p, overall: scores.get(id)?.overall ?? 0 } : null;
+      })
+      .filter((m): m is OrbitMember => m !== null);
+  }, [cluster, peopleById, scores]);
+
+  const personEvents = useMemo(() => {
+    if (!person) return [];
+    const tags = new Set(person.interests.map((t) => t.toLowerCase()));
+    if (cluster) tags.add(cluster.label.toLowerCase());
+    return events
+      .filter((e) => e.tags.some((t) => tags.has(t.toLowerCase())))
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+      .slice(0, 2);
+  }, [person, cluster, events]);
+
+  if (!user) return null;
+
+  const side = Math.min(width, 440);
+  const canvas = side - Spacing.xl * 2;
+
+  const selectCluster = (c: Constellation) => {
+    setCluster(c);
+    setOverflowOpen(false);
+    setLevel('orbit');
+  };
+  const selectPerson = (p: Person) => {
+    setPerson(p);
+    setLevel('person');
+  };
+  const jump = (index: number) => {
+    if (index === 0) {
+      setLevel('galaxy');
+      setPerson(null);
+    } else if (index === 1) {
+      setLevel('orbit');
+      setPerson(null);
+      setOverflowOpen(false);
+    }
+  };
+
+  const crumbs = [{ key: 'root', label: 'Network' }];
+  if (level !== 'galaxy' && cluster) crumbs.push({ key: 'cluster', label: cluster.label });
+  if (level === 'person' && person) crumbs.push({ key: 'person', label: person.name.split(' ')[0] });
+
+  const clusterColor = cluster ? theme[KIND_COLOR[cluster.kind]] : theme.primary;
+
+  return (
+    <View style={[styles.root, { backgroundColor: theme.background }]}>
+      <SafeAreaView edges={['top']} style={styles.header}>
+        <View style={styles.titleRow}>
+          <View style={styles.flex}>
+            <AppText variant="title1" rounded>
+              Network
+            </AppText>
+            <AppText variant="footnote" tone="secondary" style={styles.subtitle}>
+              {level === 'galaxy'
+                ? 'A relevance map of your network. Tap a constellation to explore.'
+                : level === 'orbit'
+                  ? 'Closer to the center means more relevant to you right now.'
+                  : 'Why this person matters — and what to do about it.'}
+            </AppText>
+          </View>
+          <Pressable
+            onPress={() => router.push('/(app)/profile' as Href)}
+            accessibilityLabel="Your profile"
+            hitSlop={6}>
+            <Avatar name={user.name} uri={user.avatar} size={40} />
+          </Pressable>
+        </View>
+        <View style={styles.breadcrumb}>
+          <NetworkBreadcrumb crumbs={crumbs} onJump={jump} />
+        </View>
+      </SafeAreaView>
+
+      {loading ? (
+        <View style={styles.center}>
+          <ActivityIndicator color={theme.primary} />
+        </View>
+      ) : constellations.length === 0 ? (
+        <View style={styles.center}>
+          <Ionicons name="planet-outline" size={56} color={theme.textTertiary} />
+          <AppText variant="title3" center style={styles.emptyTitle}>
+            Your map is taking shape
+          </AppText>
+          <AppText variant="subhead" tone="secondary" center style={styles.emptyBody}>
+            Connect with a few more people and shared themes will cluster into constellations here.
+          </AppText>
+          <Button label="Find people" icon="compass-outline" onPress={() => router.push('/(app)/discover' as Href)} />
+        </View>
+      ) : level === 'galaxy' ? (
+        <View style={styles.center}>
+          <NetworkGalaxy
+            width={canvas}
+            height={canvas}
+            user={user}
+            constellations={constellations}
+            eventsByCluster={eventsByCluster}
+            onSelect={selectCluster}
+          />
+        </View>
+      ) : level === 'orbit' && cluster ? (
+        overflowOpen ? (
+          <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
+            {members.map((m) => (
+              <Pressable
+                key={m.person.id}
+                onPress={() => selectPerson(m.person)}
+                style={({ pressed }) => [styles.listRow, { borderColor: theme.border }, pressed && { opacity: 0.6 }]}>
+                <Avatar name={m.person.name} uri={m.person.avatar} size={44} />
+                <View style={styles.flex}>
+                  <AppText variant="callout">{m.person.name}</AppText>
+                  <AppText variant="footnote" tone="secondary" numberOfLines={1}>
+                    {m.person.headline}
+                  </AppText>
+                </View>
+                <AppText variant="footnote" color={clusterColor}>
+                  {m.overall}%
+                </AppText>
+              </Pressable>
+            ))}
+          </ScrollView>
+        ) : (
+          <View style={styles.center}>
+            <NetworkOrbit
+              width={canvas}
+              height={canvas}
+              user={user}
+              constellation={cluster}
+              members={members}
+              events={eventsByCluster.get(cluster.id) ?? []}
+              onSelectPerson={selectPerson}
+              onSelectEvent={(e) => router.push(`/event/${e.id}` as Href)}
+              onOverflow={() => setOverflowOpen(true)}
+            />
+          </View>
+        )
+      ) : level === 'person' && person ? (
+        <ScrollView contentContainerStyle={styles.detail} showsVerticalScrollIndicator={false}>
+          <View style={styles.personHead}>
+            <Avatar name={person.name} uri={person.avatar} size={72} ring={clusterColor} />
+            <AppText variant="title3" rounded style={styles.personName}>
+              {person.name}
+            </AppText>
+            <AppText variant="subhead" tone="secondary" center>
+              {person.headline}
+            </AppText>
+            <View style={[styles.scorePill, { backgroundColor: theme.surfaceSunken }]}>
+              <Ionicons name="pulse" size={14} color={clusterColor} />
+              <AppText variant="footnote" color={clusterColor}>
+                {scores.get(person.id)?.overall ?? 0}% relevant to you
+              </AppText>
+            </View>
+          </View>
+
+          <Card padded style={styles.radarCard}>
+            <AppText variant="headline" style={styles.cardTitle}>
+              Why they&apos;re relevant
+            </AppText>
+            <PersonRelevanceRadar score={scores.get(person.id) ?? relevanceScore(user, person)} color={clusterColor} />
+          </Card>
+
+          {personEvents.length > 0 ? (
+            <Card padded style={styles.radarCard}>
+              <AppText variant="headline" style={styles.cardTitle}>
+                Where your paths could cross
+              </AppText>
+              <View style={styles.events}>
+                {personEvents.map((e) => (
+                  <Pressable
+                    key={e.id}
+                    onPress={() => router.push(`/event/${e.id}` as Href)}
+                    style={({ pressed }) => [styles.eventRow, pressed && { opacity: 0.6 }]}>
+                    <Image source={{ uri: e.cover }} style={styles.eventThumb} contentFit="cover" />
+                    <View style={styles.flex}>
+                      <AppText variant="callout" numberOfLines={1}>
+                        {e.title}
+                      </AppText>
+                      <AppText variant="footnote" tone="secondary">
+                        {formatEventDate(e.startsAt)} · {e.city}
+                      </AppText>
+                    </View>
+                    <Ionicons name="chevron-forward" size={18} color={theme.textTertiary} />
+                  </Pressable>
+                ))}
+              </View>
+            </Card>
+          ) : null}
+
+          <View style={styles.actions}>
+            <Button
+              label="Message"
+              icon="chatbubble-ellipses-outline"
+              onPress={() => router.push(`/chat/${person.id}` as Href)}
+            />
+            <Button
+              label="View full profile"
+              variant="secondary"
+              icon="person-outline"
+              onPress={() => router.push(`/person/${person.id}` as Href)}
+            />
+          </View>
+        </ScrollView>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  header: { paddingHorizontal: Spacing.xl, paddingTop: Spacing.sm },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.md },
+  subtitle: { marginTop: 2 },
+  breadcrumb: { marginTop: Spacing.md },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.xl, gap: Spacing.sm },
+  emptyTitle: { marginTop: Spacing.sm },
+  emptyBody: { marginBottom: Spacing.md },
+  flex: { flex: 1 },
+  list: { padding: Spacing.xl, gap: Spacing.sm, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
+  listRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    padding: Spacing.md,
+    borderRadius: Radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  detail: {
+    padding: Spacing.xl,
+    gap: Spacing.lg,
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+    paddingBottom: Spacing.huge,
+  },
+  personHead: { alignItems: 'center', gap: Spacing.xs },
+  personName: { marginTop: Spacing.sm },
+  scorePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
+    borderRadius: Radius.pill,
+    marginTop: Spacing.sm,
+  },
+  radarCard: { gap: Spacing.md },
+  cardTitle: { marginBottom: Spacing.xs },
+  events: { gap: Spacing.sm },
+  eventRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  eventThumb: { width: 44, height: 44, borderRadius: Radius.md, backgroundColor: '#0002' },
+  actions: { gap: Spacing.sm },
+});

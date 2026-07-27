@@ -1,0 +1,216 @@
+import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { AvatarStack } from '@/components/avatar-stack';
+import { SourceBadge } from '@/components/event-card';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Tag } from '@/components/ui/tag';
+import { AppText } from '@/components/ui/text';
+import { Fill, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import type { NetworkEvent } from '@/data/types';
+import { formatEventDate } from '@/utils/format';
+import { useTheme } from '@/hooks/use-theme';
+import { getEventById } from '@/services/data/events';
+
+function InfoRow({
+  icon,
+  title,
+  subtitle,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  subtitle: string;
+}) {
+  const theme = useTheme();
+  return (
+    <View style={styles.infoRow}>
+      <View style={[styles.infoIcon, { backgroundColor: theme.surfaceSunken }]}>
+        <Ionicons name={icon} size={18} color={theme.primary} />
+      </View>
+      <View style={styles.flex}>
+        <AppText variant="callout">{title}</AppText>
+        <AppText variant="footnote" tone="secondary">
+          {subtitle}
+        </AppText>
+      </View>
+    </View>
+  );
+}
+
+export default function EventDetail() {
+  const theme = useTheme();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const [event, setEvent] = useState<NetworkEvent | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [rsvped, setRsvped] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getEventById(id)
+      .then((e) => active && setEvent(e))
+      .catch(() => {})
+      .finally(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  if (loading) {
+    return (
+      <SafeAreaView style={[styles.missing, { backgroundColor: theme.background }]}>
+        <ActivityIndicator color={theme.primary} />
+      </SafeAreaView>
+    );
+  }
+
+  if (!event) {
+    return (
+      <SafeAreaView style={[styles.missing, { backgroundColor: theme.background }]}>
+        <AppText variant="title3">Event not found</AppText>
+        <Button label="Go back" fullWidth={false} variant="secondary" onPress={() => router.back()} />
+      </SafeAreaView>
+    );
+  }
+
+  const extra = Math.max(0, event.attendeeCount - event.attendeeAvatars.length);
+
+  return (
+    <View style={[styles.root, { backgroundColor: theme.background }]}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+        <View style={styles.coverWrap}>
+          <Image source={{ uri: event.cover }} style={styles.cover} contentFit="cover" transition={200} />
+          <LinearGradient colors={['rgba(0,0,0,0.35)', 'transparent', 'rgba(0,0,0,0.35)']} style={StyleSheet.absoluteFill} />
+          <SafeAreaView edges={['top']} style={styles.navBar}>
+            <Pressable onPress={() => router.back()} style={styles.navBtn} accessibilityLabel="Back">
+              <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
+            </Pressable>
+            <Pressable style={styles.navBtn} accessibilityLabel="Share">
+              <Ionicons name="share-outline" size={20} color="#FFFFFF" />
+            </Pressable>
+          </SafeAreaView>
+          <View style={styles.coverBadge}>
+            <SourceBadge source={event.source} />
+          </View>
+        </View>
+
+        <View style={styles.container}>
+          <View style={styles.tags}>
+            {event.tags.map((t) => (
+              <Tag key={t} label={t} tone="primary" />
+            ))}
+          </View>
+          <AppText variant="title1" rounded style={styles.title}>
+            {event.title}
+          </AppText>
+          <AppText variant="subhead" tone="secondary" style={styles.host}>
+            Hosted by {event.host}
+          </AppText>
+
+          <Card padded style={styles.info}>
+            <InfoRow icon="calendar-outline" title={formatEventDate(event.startsAt)} subtitle="Add to your calendar" />
+            <View style={[styles.divider, { backgroundColor: theme.border }]} />
+            <InfoRow
+              icon={event.format === 'Virtual' ? 'videocam-outline' : 'location-outline'}
+              title={event.venue}
+              subtitle={`${event.city} · ${event.format}`}
+            />
+            <View style={[styles.divider, { backgroundColor: theme.border }]} />
+            <InfoRow icon="pricetag-outline" title={event.price} subtitle="Ticket price" />
+          </Card>
+
+          <Card padded style={styles.attendeeCard}>
+            <AvatarStack uris={event.attendeeAvatars} extra={extra} size={34} />
+            <View style={styles.flex}>
+              <AppText variant="callout">{event.attendeeCount} attending</AppText>
+              {event.goingFriends > 0 ? (
+                <AppText variant="footnote" tone="secondary">
+                  {event.goingFriends} of your connections are going
+                </AppText>
+              ) : null}
+            </View>
+          </Card>
+
+          <View style={styles.section}>
+            <AppText variant="headline" style={styles.sectionTitle}>
+              About this event
+            </AppText>
+            <AppText variant="body" tone="secondary">
+              Join {event.host} for an evening of meaningful introductions. Whether you&apos;re looking for your next
+              collaborator, investor, or hire, this is a room worth being in. Come with an open mind — Network will
+              suggest a few people here you should meet.
+            </AppText>
+          </View>
+        </View>
+      </ScrollView>
+
+      <View
+        style={[
+          styles.footer,
+          { backgroundColor: theme.surface, borderTopColor: theme.border, paddingBottom: insets.bottom + Spacing.md },
+        ]}>
+        <View style={styles.flex}>
+          <AppText variant="caption" tone="tertiary">
+            {event.price}
+          </AppText>
+          <AppText variant="headline">{rsvped ? "You're going" : 'Reserve your spot'}</AppText>
+        </View>
+        <View style={styles.rsvpBtn}>
+          <Button
+            label={rsvped ? 'Going' : 'RSVP'}
+            icon={rsvped ? 'checkmark' : 'add'}
+            variant={rsvped ? 'secondary' : 'primary'}
+            onPress={() => setRsvped((v) => !v)}
+          />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  scroll: { paddingBottom: Spacing.huge * 2 },
+  missing: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.lg, padding: Spacing.xl },
+  coverWrap: { height: 260 },
+  cover: { ...Fill, backgroundColor: '#00000020' },
+  navBar: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: Spacing.lg },
+  navBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: Spacing.sm,
+  },
+  coverBadge: { position: 'absolute', bottom: Spacing.lg, left: Spacing.xl },
+  container: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', paddingHorizontal: Spacing.xl, marginTop: Spacing.lg },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  title: { marginTop: Spacing.md },
+  host: { marginTop: Spacing.xs },
+  info: { marginTop: Spacing.xl, gap: Spacing.md },
+  infoRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  infoIcon: { width: 40, height: 40, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
+  divider: { height: StyleSheet.hairlineWidth },
+  flex: { flex: 1 },
+  attendeeCard: { marginTop: Spacing.lg, flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  section: { marginTop: Spacing.xxl },
+  sectionTitle: { marginBottom: Spacing.sm },
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  rsvpBtn: { width: 150 },
+});

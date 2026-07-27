@@ -1,0 +1,66 @@
+import { Ionicons } from '@expo/vector-icons';
+import { Redirect, useRouter } from 'expo-router';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Card } from '@/components/ui/card';
+import { AppText } from '@/components/ui/text';
+import { Spacing } from '@/constants/theme';
+import { useAuth } from '@/context/auth';
+import { useTheme } from '@/hooks/use-theme';
+
+export default function PrivacySettings() {
+  const theme = useTheme();
+  const router = useRouter();
+  const { user, updateUser } = useAuth();
+
+  if (!user) return <Redirect href="/(auth)/welcome" />;
+  const discoverable = user.discoverable ?? true;
+
+  return (
+    <SafeAreaView style={[styles.root, { backgroundColor: theme.background }]}>
+      <View style={styles.header}>
+        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityLabel="Back">
+          <Ionicons name="chevron-back" size={26} color={theme.text} />
+        </Pressable>
+        <AppText variant="headline">Privacy</AppText>
+        <View style={styles.spacer} />
+      </View>
+
+      <View style={styles.content}>
+        <Card padded>
+          <View style={styles.row}>
+            <View style={styles.flex}>
+              <AppText variant="callout">Discoverable profile</AppText>
+              <AppText variant="footnote" tone="secondary" style={styles.desc}>
+                When on, people can find you in Discover and send you connection requests. Turn off to go private —
+                you can still reach out to others.
+              </AppText>
+            </View>
+            <Switch
+              value={discoverable}
+              onValueChange={(v) => updateUser({ discoverable: v })}
+              trackColor={{ true: theme.primary, false: theme.borderStrong }}
+              thumbColor="#FFFFFF"
+            />
+          </View>
+        </Card>
+
+        <AppText variant="footnote" tone="tertiary" style={styles.note}>
+          Your existing connections always keep access to your profile.
+        </AppText>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, paddingHorizontal: Spacing.xl },
+  header: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  spacer: { width: 26 },
+  content: { paddingTop: Spacing.lg, gap: Spacing.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.lg },
+  flex: { flex: 1 },
+  desc: { marginTop: 4 },
+  note: { paddingHorizontal: Spacing.sm },
+});

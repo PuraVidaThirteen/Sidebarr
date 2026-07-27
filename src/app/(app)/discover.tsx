@@ -1,0 +1,212 @@
+import { Ionicons } from '@expo/vector-icons';
+import { type Href, useRouter } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Avatar } from '@/components/ui/avatar';
+import { ConnectIntroModal } from '@/components/connect-intro-modal';
+import { PersonCard } from '@/components/person-card';
+import { AppText } from '@/components/ui/text';
+import { Tag } from '@/components/ui/tag';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { useAuth } from '@/context/auth';
+import { INTEREST_POOL, PEOPLE } from '@/data/mock';
+import type { Person } from '@/data/types';
+import { useTheme } from '@/hooks/use-theme';
+import { rankPeople, rankWithAgent } from '@/services/matching';
+import { getCandidates, sendConnectionRequest } from '@/services/data/people';
+
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
+export default function Discover() {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { user } = useAuth();
+
+  const [filter, setFilter] = useState<string | null>(null);
+  const [dismissed, setDismissed] = useState<Set<string>>(new Set());
+  const [connected, setConnected] = useState<Set<string>>(new Set());
+  const [candidates, setCandidates] = useState<Person[]>(PEOPLE);
+  const [aiRanked, setAiRanked] = useState<Person[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [connectTarget, setConnectTarget] = useState<Person | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getCandidates()
+      .then((data) => active && setCandidates(data))
+      .catch(() => active && setCandidates(PEOPLE)) // fall back to mock on error
+      .finally(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Upgrade the ranking with the Claude matching agent once candidates load.
+  // Fails silently → we keep the instant heuristic ranking below.
+  useEffect(() => {
+    if (!user || candidates.length === 0) return;
+    let active = true;
+    rankWithAgent(user, candidates)
+      .then((r) => active && setAiRanked(r))
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user, candidates]);
+
+  // Instant heuristic ranking, replaced by the AI ranking when it arrives.
+  const people = useMemo(() => {
+    const ranked = aiRanked ?? (user ? rankPeople(user, candidates) : candidates);
+    return ranked
+      .filter((p) => !dismissed.has(p.id) && !connected.has(p.id))
+      .filter((p) => !filter || p.interests.includes(filter));
+  }, [aiRanked, user, candidates, dismissed, connected, filter]);
+
+  const firstName = user?.name?.split(' ')[0] ?? 'there';
+
+  // Tapping Connect opens the intro modal; the request is sent once the user
+  // confirms (so the AI-drafted note goes out with it).
+  const handleConnect = (p: Person) => setConnectTarget(p);
+  const sendRequest = (p: Person, message: string) => {
+    setConnected((s) => new Set(s).add(p.id)); // optimistic
+    sendConnectionRequest(p.id, message).catch(() => {});
+  };
+  const handlePass = (p: Person) => setDismissed((s) => new Set(s).add(p.id));
+
+  return (
+    <>
+    <FlatList
+      data={people}
+      keyExtractor={(p) => p.id}
+      style={{ backgroundColor: theme.background }}
+      contentContainerStyle={[
+        styles.content,
+        { paddingTop: insets.top + Spacing.sm, paddingBottom: Spacing.huge },
+      ]}
+      showsVerticalScrollIndicator={false}
+      renderItem={({ item }) => (
+        <View style={styles.cardWrap}>
+          <PersonCard person={item} onConnect={handleConnect} onPass={handlePass} />
+        </View>
+      )}
+      ListHeaderComponent={
+        <View style={styles.header}>
+          <View style={styles.topRow}>
+            <View style={styles.flex}>
+              <AppText variant="footnote" tone="secondary">
+                {greeting()},
+              </AppText>
+              <AppText variant="title1" rounded>
+                {firstName}
+              </AppText>
+            </View>
+            <View style={styles.actions}>
+              <Pressable
+                onPress={() => router.push('/messages' as Href)}
+                style={[styles.iconBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                accessibilityLabel="Messages">
+                <Ionicons name="chatbubble-ellipses-outline" size={20} color={theme.text} />
+              </Pressable>
+              <Pressable
+                onPress={() => router.push('/(app)/profile' as Href)}
+                accessibilityLabel="Your profile"
+                hitSlop={6}>
+                <Avatar name={user?.name ?? 'You'} uri={user?.avatar} size={40} />
+              </Pressable>
+            </View>
+          </View>
+
+          <View style={[styles.banner, { backgroundColor: theme.primarySoft }]}>
+            <Ionicons name="sparkles" size={18} color={theme.primary} />
+            <AppText variant="footnote" tone="secondary" style={styles.flex}>
+              <AppText variant="footnote" tone="primary">
+                {connected.size > 0 ? `${connected.size} new connection${connected.size > 1 ? 's' : ''} today. ` : ''}
+              </AppText>
+              {aiRanked
+                ? `AI ranked ${people.length} people by how well they fit your goals.`
+                : `We found ${people.length} people who match your goals.`}
+            </AppText>
+          </View>
+
+          <AppText variant="title3" style={styles.sectionTitle}>
+            Recommended for you
+          </AppText>
+
+          <FlatList
+            data={INTEREST_POOL}
+            horizontal
+            keyExtractor={(t) => t}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filters}
+            renderItem={({ item }) => (
+              <Tag
+                label={item}
+                selected={filter === item}
+                onPress={() => setFilter((f) => (f === item ? null : item))}
+              />
+            )}
+          />
+        </View>
+      }
+      ListEmptyComponent={
+        loading ? (
+          <View style={styles.empty}>
+            <ActivityIndicator color={theme.primary} />
+          </View>
+        ) : (
+          <View style={styles.empty}>
+            <Ionicons name="checkmark-done-circle-outline" size={56} color={theme.textTertiary} />
+            <AppText variant="title3" center style={styles.emptyTitle}>
+              You&apos;re all caught up
+            </AppText>
+            <AppText variant="subhead" tone="secondary" center>
+              {filter
+                ? 'No more matches for this interest. Try another filter.'
+                : 'Check back soon — we refresh your matches every day.'}
+            </AppText>
+          </View>
+        )
+      }
+    />
+    {user ? (
+      <ConnectIntroModal
+        visible={!!connectTarget}
+        user={user}
+        person={connectTarget}
+        onClose={() => setConnectTarget(null)}
+        onSend={(message) => connectTarget && sendRequest(connectTarget, message)}
+      />
+    ) : null}
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
+  header: { paddingHorizontal: Spacing.xl, gap: Spacing.lg },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  flex: { flex: 1 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  iconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, padding: Spacing.md, borderRadius: 14 },
+  sectionTitle: { marginTop: Spacing.xs },
+  filters: { gap: Spacing.sm, paddingVertical: Spacing.xs, paddingRight: Spacing.xl },
+  cardWrap: { paddingHorizontal: Spacing.xl, paddingTop: Spacing.lg },
+  empty: { alignItems: 'center', gap: Spacing.sm, paddingTop: Spacing.huge, paddingHorizontal: Spacing.xl },
+  emptyTitle: { marginTop: Spacing.sm },
+});

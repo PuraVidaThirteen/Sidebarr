@@ -1,0 +1,67 @@
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { Colors } from '@/constants/theme';
+import { AuthProvider, useAuth } from '@/context/auth';
+import { useScheme } from '@/hooks/use-theme';
+
+SplashScreen.preventAutoHideAsync();
+
+function RootNavigator() {
+  const scheme = useScheme();
+  const { initializing } = useAuth();
+
+  useEffect(() => {
+    if (!initializing) SplashScreen.hideAsync().catch(() => {});
+  }, [initializing]);
+
+  if (initializing) return null;
+
+  const navTheme = scheme === 'dark' ? DarkTheme : DefaultTheme;
+  const themed = {
+    ...navTheme,
+    colors: {
+      ...navTheme.colors,
+      background: Colors[scheme].background,
+      card: Colors[scheme].surface,
+      text: Colors[scheme].text,
+      border: Colors[scheme].border,
+      primary: Colors[scheme].primary,
+    },
+  };
+
+  return (
+    <ThemeProvider value={themed}>
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Colors[scheme].background } }}>
+        <Stack.Screen name="(auth)" />
+        <Stack.Screen name="(app)" />
+        <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
+        <Stack.Screen name="import-contacts" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="edit-profile" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="settings-privacy" />
+        <Stack.Screen name="settings-notifications" />
+        <Stack.Screen name="messages" />
+        <Stack.Screen name="chat/[id]" />
+        <Stack.Screen name="person/[id]" options={{ presentation: 'card', headerShown: false }} />
+        <Stack.Screen name="event/[id]" options={{ presentation: 'card', headerShown: false }} />
+      </Stack>
+    </ThemeProvider>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <AuthProvider>
+          <RootNavigator />
+        </AuthProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}

@@ -1,0 +1,103 @@
+import { StyleSheet, View } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
+
+import { useTheme } from '@/hooks/use-theme';
+import type { Constellation, NetworkEvent, User } from '@/data/types';
+import { KIND_COLOR, KIND_ICON } from '@/services/matching/clustering';
+
+import { NetworkNode } from './network-node';
+
+const GOLDEN_ANGLE = 2.399963; // radians — phyllotaxis spacing for a "galaxy" spread
+const CENTER_SIZE = 66;
+
+/**
+ * Galaxy: the viewer at center, their constellations arranged in an
+ * ego-centric spiral. Node size grows with member count; the most relevant
+ * clusters sit closest to center. Tap a constellation to zoom into its orbit.
+ */
+export function NetworkGalaxy({
+  width,
+  height,
+  user,
+  constellations,
+  eventsByCluster,
+  onSelect,
+}: {
+  width: number;
+  height: number;
+  user: User;
+  constellations: Constellation[];
+  eventsByCluster: Map<string, NetworkEvent[]>;
+  onSelect: (c: Constellation) => void;
+}) {
+  const theme = useTheme();
+  const cx = width / 2;
+  const cy = height / 2;
+  const maxR = Math.min(width, height) / 2 - 46;
+  const innerR = CENTER_SIZE / 2 + 52;
+  const step = constellations.length > 1 ? (maxR - innerR) / (constellations.length - 1) : 0;
+
+  const placed = constellations.map((c, i) => {
+    const r = innerR + i * step;
+    const angle = i * GOLDEN_ANGLE - Math.PI / 2;
+    const size = 44 + (Math.min(c.memberIds.length, 8) / 8) * 30;
+    const color = theme[KIND_COLOR[c.kind]];
+    return { c, i, x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle), size, color };
+  });
+
+  const ringRadii = [0.4, 0.7, 1].map((f) => innerR + (maxR - innerR) * f);
+
+  return (
+    <View style={[styles.canvas, { width, height }]}>
+      <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+        {/* Depth rings (behind the bubbles) */}
+        {ringRadii.map((r) => (
+          <Circle key={r} cx={cx} cy={cy} r={r} stroke={theme.border} strokeWidth={1} strokeDasharray="2 6" fill="none" />
+        ))}
+      </Svg>
+
+      <NetworkNode
+        x={cx}
+        y={cy}
+        size={CENTER_SIZE}
+        color={theme.primary}
+        avatarName={user.name}
+        avatarUri={user.avatar}
+        label="You"
+        pulse
+      />
+
+      {placed.map(({ c, x, y, size, color, i }) => (
+        <NetworkNode
+          key={c.id}
+          x={x}
+          y={y}
+          size={size}
+          color={color}
+          icon={KIND_ICON[c.kind]}
+          count={c.memberIds.length}
+          label={c.label}
+          index={i + 1}
+          draggable
+          cornerBadge={eventsByCluster.has(c.id) ? { icon: 'calendar', color: theme.warning } : undefined}
+          onPress={() => onSelect(c)}
+          accessibilityLabel={`${c.label}, ${c.memberIds.length} people${
+            eventsByCluster.has(c.id) ? `, ${eventsByCluster.get(c.id)!.length} events` : ''
+          }`}
+        />
+      ))}
+
+      {/* Ring guides repeated on the top layer so the orbital tracks stay
+          visible over the bubbles. pointerEvents none keeps taps/drags working. */}
+      <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
+        {ringRadii.map((r) => (
+          <Circle key={r} cx={cx} cy={cy} r={r} stroke={theme.textTertiary} strokeWidth={0.75} opacity={0.2} fill="none" />
+        ))}
+      </Svg>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  canvas: { alignSelf: 'center' },
+});

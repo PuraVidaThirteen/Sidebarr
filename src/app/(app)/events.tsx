@@ -1,0 +1,141 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { EventCard } from '@/components/event-card';
+import { AppText } from '@/components/ui/text';
+import { Tag } from '@/components/ui/tag';
+import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { EVENTS } from '@/data/mock';
+import type { EventSource, NetworkEvent } from '@/data/types';
+import { useTheme } from '@/hooks/use-theme';
+import { getEvents } from '@/services/data/events';
+import { isSupabaseConfigured } from '@/services/supabase/client';
+
+type Filter = 'all' | EventSource;
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: 'all', label: 'All events' },
+  { key: 'luma', label: 'Luma' },
+  { key: 'eventbrite', label: 'Eventbrite' },
+  { key: 'network', label: 'From Network' },
+];
+
+export default function Events() {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const [filter, setFilter] = useState<Filter>('all');
+  const [allEvents, setAllEvents] = useState<NetworkEvent[]>(EVENTS);
+  const [loading, setLoading] = useState(true);
+  const [live, setLive] = useState(isSupabaseConfigured);
+
+  useEffect(() => {
+    let active = true;
+    getEvents()
+      .then((data) => {
+        if (!active) return;
+        setAllEvents(data);
+        setLive(isSupabaseConfigured); // succeeded from the configured source
+      })
+      .catch(() => {
+        if (!active) return;
+        setAllEvents(EVENTS); // fall back to mock on error
+        setLive(false);
+      })
+      .finally(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const events = useMemo(
+    () => (filter === 'all' ? allEvents : allEvents.filter((e) => e.source === filter)),
+    [filter, allEvents],
+  );
+
+  return (
+    <FlatList
+      data={events}
+      keyExtractor={(e) => e.id}
+      style={{ backgroundColor: theme.background }}
+      contentContainerStyle={[
+        styles.content,
+        { paddingTop: insets.top + Spacing.sm, paddingBottom: Spacing.huge },
+      ]}
+      showsVerticalScrollIndicator={false}
+      renderItem={({ item }) => (
+        <View style={styles.cardWrap}>
+          <EventCard event={item} />
+        </View>
+      )}
+      ListHeaderComponent={
+        <View style={styles.header}>
+          <View style={styles.titleRow}>
+            <AppText variant="title1" rounded>
+              Events
+            </AppText>
+            <View
+              style={[
+                styles.sourcePill,
+                { backgroundColor: live ? theme.primarySoft : theme.surfaceSunken },
+              ]}>
+              <View
+                style={[styles.dot, { backgroundColor: live ? theme.success : theme.textTertiary }]}
+              />
+              <AppText variant="caption" tone={live ? 'primary' : 'tertiary'}>
+                {live ? 'Live' : 'Demo data'}
+              </AppText>
+            </View>
+          </View>
+          <AppText variant="subhead" tone="secondary">
+            Networking events near you, pulled from Luma, Eventbrite and your circles.
+          </AppText>
+
+          <FlatList
+            data={FILTERS}
+            horizontal
+            keyExtractor={(f) => f.key}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filters}
+            renderItem={({ item }) => (
+              <Tag label={item.label} selected={filter === item.key} onPress={() => setFilter(item.key)} />
+            )}
+          />
+        </View>
+      }
+      ListEmptyComponent={
+        loading ? (
+          <View style={styles.empty}>
+            <ActivityIndicator color={theme.primary} />
+          </View>
+        ) : (
+          <View style={styles.empty}>
+            <Ionicons name="calendar-outline" size={52} color={theme.textTertiary} />
+            <AppText variant="subhead" tone="secondary" center style={styles.emptyText}>
+              No events from this source yet. Check back soon.
+            </AppText>
+          </View>
+        )
+      }
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
+  header: { paddingHorizontal: Spacing.xl, gap: Spacing.sm },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  sourcePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 5,
+    borderRadius: Radius.pill,
+  },
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  filters: { gap: Spacing.sm, paddingVertical: Spacing.md, paddingRight: Spacing.xl },
+  cardWrap: { paddingHorizontal: Spacing.xl, paddingBottom: Spacing.lg },
+  empty: { alignItems: 'center', paddingTop: Spacing.huge, paddingHorizontal: Spacing.xl },
+  emptyText: { marginTop: Spacing.md },
+});

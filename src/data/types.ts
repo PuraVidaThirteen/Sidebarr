@@ -1,0 +1,116 @@
+export type AuthProviderId = 'google' | 'linkedin' | 'github' | 'apple' | 'email';
+
+export type NotifPrefs = {
+  connection_requests: boolean;
+  messages: boolean;
+  events: boolean;
+};
+
+export type User = {
+  id: string;
+  name: string;
+  headline: string;
+  email: string;
+  avatar?: string | null;
+  provider: AuthProviderId;
+  company?: string;
+  location?: string;
+  interests: string[];
+  /** Whether the profile appears in others' Discover feed. Defaults true. */
+  discoverable?: boolean;
+  notifPrefs?: NotifPrefs;
+};
+
+export const DEFAULT_NOTIF_PREFS: NotifPrefs = {
+  connection_requests: true,
+  messages: true,
+  events: true,
+};
+
+export type Person = {
+  id: string;
+  name: string;
+  headline: string;
+  company: string;
+  location: string;
+  avatar: string;
+  /** 0–100 how well their goals align with yours. */
+  matchScore: number;
+  /** Short reason the match engine surfaced them. */
+  matchReason: string;
+  interests: string[];
+  mutualConnections: number;
+  openTo: string[];
+};
+
+export type EventSource = 'luma' | 'eventbrite' | 'network';
+export type EventFormat = 'In person' | 'Virtual' | 'Hybrid';
+
+export type NetworkEvent = {
+  id: string;
+  title: string;
+  host: string;
+  source: EventSource;
+  cover: string;
+  /** ISO date. */
+  startsAt: string;
+  venue: string;
+  city: string;
+  format: EventFormat;
+  price: string;
+  attendeeCount: number;
+  attendeeAvatars: string[];
+  tags: string[];
+  goingFriends: number;
+};
+
+/**
+ * Relevance map (the Networking tab).
+ *
+ * A constellation is a cluster of the user's network grouped by one shared,
+ * standardized attribute. Membership is NOT mutually exclusive — a person can
+ * appear in several constellations (e.g. "AI / ML" and "San Francisco").
+ */
+export type ConstellationKind = 'interest' | 'company' | 'location' | 'role';
+
+export type Constellation = {
+  id: string;
+  label: string;
+  kind: ConstellationKind;
+  /** Person ids in this cluster, most-relevant first. */
+  memberIds: string[];
+  /** 0–100 aggregate relevance of the cluster's members to the viewer. */
+  relevance: number;
+};
+
+export type RelevanceAxisKey = 'interests' | 'mutuals' | 'proximity' | 'activity' | 'opportunity';
+
+/**
+ * One spoke of the person relevance radar. `status: 'soon'` axes are real
+ * product signals we don't compute yet — they render as clearly-labeled
+ * placeholders rather than fabricated numbers.
+ */
+export type RelevanceAxis = {
+  key: RelevanceAxisKey;
+  label: string;
+  /** 0–1 for live axes; 0 for 'soon' placeholders. */
+  value: number;
+  status: 'live' | 'soon';
+};
+
+export type RelevanceScore = {
+  /** 0–100 weighted over the live axes only. */
+  overall: number;
+  axes: RelevanceAxis[];
+};
+
+export type ConnectionStatus = 'connected' | 'pending' | 'incoming';
+
+export type Connection = {
+  id: string;
+  person: Person;
+  status: ConnectionStatus;
+  /** Where you two met / how you connected. */
+  context: string;
+  lastActivity: string;
+};
