@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, Redirect, Tabs } from 'expo-router';
-import { type ColorValue, Platform, StyleSheet } from 'react-native';
+import { type ColorValue, Platform, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Type } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
@@ -35,6 +36,7 @@ function TabBarIcon({
 export default function AppLayout() {
   const { user } = useAuth();
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
 
   // Not signed in — bounce to the welcome flow.
   if (!user) return <Redirect href="/(auth)/welcome" />;
@@ -45,6 +47,7 @@ export default function AppLayout() {
   if (user.interests.length === 0) return <Redirect href={'/onboarding' as Href} />;
 
   return (
+    <View style={styles.root}>
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -81,5 +84,17 @@ export default function AppLayout() {
         options={{ title: 'Profile', tabBarIcon: (p) => <TabBarIcon name="profile" {...p} /> }}
       />
     </Tabs>
+      {/* Opaque status-bar safe area so scrolling content never shows behind
+          the clock / wifi / battery. Sits above every tab screen. */}
+      <View
+        pointerEvents="none"
+        style={[styles.statusScrim, { height: insets.top, backgroundColor: theme.background }]}
+      />
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  statusScrim: { position: 'absolute', top: 0, left: 0, right: 0 },
+});

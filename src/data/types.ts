@@ -16,6 +16,9 @@ export type User = {
   company?: string;
   location?: string;
   interests: string[];
+  /** What the user is networking for (goal tags) — shown as badges. Backed by
+   * the `open_to` profile column, same signal as Person.openTo. */
+  networkingFor?: string[];
   /** Whether the profile appears in others' Discover feed. Defaults true. */
   discoverable?: boolean;
   notifPrefs?: NotifPrefs;

@@ -6,6 +6,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConnectIntroModal } from '@/components/connect-intro-modal';
+import { PersonRelevanceRadar } from '@/components/network/person-relevance-radar';
 import { MatchBadge } from '@/components/person-card';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -19,6 +20,7 @@ import { pluralize } from '@/utils/format';
 import { useTheme } from '@/hooks/use-theme';
 import { getPersonById, sendConnectionRequest } from '@/services/data/people';
 import { scorePerson } from '@/services/matching';
+import { relevanceScore } from '@/services/matching/relevance';
 
 export default function PersonDetail() {
   const theme = useTheme();
@@ -69,6 +71,8 @@ export default function PersonDetail() {
       </SafeAreaView>
     );
   }
+
+  const relevance = user ? relevanceScore(user, person) : null;
 
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
@@ -130,6 +134,15 @@ export default function PersonDetail() {
             </AppText>
           </Card>
 
+          {relevance ? (
+            <Card padded style={styles.section}>
+              <AppText variant="headline" style={styles.sectionTitle}>
+                Why you match
+              </AppText>
+              <PersonRelevanceRadar score={relevance} color={theme.primary} />
+            </Card>
+          ) : null}
+
           <View style={styles.section}>
             <AppText variant="headline" style={styles.sectionTitle}>
               Interests
@@ -143,7 +156,7 @@ export default function PersonDetail() {
 
           <View style={styles.section}>
             <AppText variant="headline" style={styles.sectionTitle}>
-              Open to
+              Networking for
             </AppText>
             <View style={styles.tags}>
               {person.openTo.map((t) => (

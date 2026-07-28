@@ -33,19 +33,39 @@ export function NetworkGalaxy({
   const theme = useTheme();
   const cx = width / 2;
   const cy = height / 2;
-  const maxR = Math.min(width, height) / 2 - 46;
-  const innerR = CENTER_SIZE / 2 + 52;
-  const step = constellations.length > 1 ? (maxR - innerR) / (constellations.length - 1) : 0;
+  // The three rings double as size tiers: large constellations ride the inner
+  // ring, small ones the outer ring. Bands are label-safe (the outer band stays
+  // inside the canvas so short outer labels don't clip).
+  const innerBand = CENTER_SIZE / 2 + 50;
+  const outerBand = Math.min(width, height) / 2 - 34;
+  const bandR = [innerBand, (innerBand + outerBand) / 2, outerBand];
+
+  // Smart tiering: once the network is big enough that absolute buckets would
+  // actually populate the inner ring (a 10+ cluster exists), switch to fixed
+  // size ranges — inner 10+, middle 5–9, outer <5. Until then, split the
+  // clusters into relative thirds by size so the rings always look balanced.
+  const useAbsolute = constellations.some((c) => c.memberIds.length >= 10);
+  const tierOf = new Map<string, number>();
+  if (useAbsolute) {
+    constellations.forEach((c) =>
+      tierOf.set(c.id, c.memberIds.length >= 10 ? 0 : c.memberIds.length >= 5 ? 1 : 2),
+    );
+  } else {
+    const bySize = [...constellations].sort((a, b) => b.memberIds.length - a.memberIds.length);
+    const n = bySize.length;
+    bySize.forEach((c, rank) => tierOf.set(c.id, n ? Math.min(2, Math.floor((rank * 3) / n)) : 2));
+  }
 
   const placed = constellations.map((c, i) => {
-    const r = innerR + i * step;
+    const r = bandR[tierOf.get(c.id) ?? 2];
     const angle = i * GOLDEN_ANGLE - Math.PI / 2;
     const size = 44 + (Math.min(c.memberIds.length, 8) / 8) * 30;
     const color = theme[KIND_COLOR[c.kind]];
     return { c, i, x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle), size, color };
   });
 
-  const ringRadii = [0.4, 0.7, 1].map((f) => innerR + (maxR - innerR) * f);
+  // Rings coincide with the size tiers, so bubbles sit on their ring.
+  const ringRadii = bandR;
 
   return (
     <View style={[styles.canvas, { width, height }]}>
@@ -79,7 +99,11 @@ export function NetworkGalaxy({
           label={c.label}
           index={i + 1}
           draggable
-          cornerBadge={eventsByCluster.has(c.id) ? { icon: 'calendar', color: theme.warning } : undefined}
+          cornerBadge={
+            eventsByCluster.has(c.id)
+              ? { icon: 'calendar', color: theme.warning, count: eventsByCluster.get(c.id)!.length }
+              : undefined
+          }
           onPress={() => onSelect(c)}
           accessibilityLabel={`${c.label}, ${c.memberIds.length} people${
             eventsByCluster.has(c.id) ? `, ${eventsByCluster.get(c.id)!.length} events` : ''

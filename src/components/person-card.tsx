@@ -65,6 +65,22 @@ export function PersonCard({
         </AppText>
       </View>
 
+      {person.openTo.length > 0 ? (
+        <View style={styles.goalsBlock}>
+          <View style={styles.goalsLabel}>
+            <Ionicons name="flag" size={12} color={theme.accent} />
+            <AppText variant="caption" tone="tertiary">
+              Networking for
+            </AppText>
+          </View>
+          <View style={styles.tags}>
+            {person.openTo.slice(0, 3).map((g) => (
+              <Tag key={g} label={g} tone="accent" />
+            ))}
+          </View>
+        </View>
+      ) : null}
+
       <View style={styles.tags}>
         {person.interests.slice(0, 3).map((t) => (
           <Tag key={t} label={t} tone="primary" />
@@ -131,6 +147,8 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
   },
   flex: { flex: 1 },
+  goalsBlock: { gap: Spacing.sm },
+  goalsLabel: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   actions: { flexDirection: 'row', gap: Spacing.md, marginTop: Spacing.xs },
   actionBtn: {

@@ -1,15 +1,19 @@
 import type { Person, User } from '@/data/types';
 import { supabase } from '@/services/supabase/client';
 
+import { relevanceScore } from './relevance';
+
 type AgentMatch = { id: string; score: number; reason: string };
 
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
 
 /**
  * Rank candidates for a viewer using the AI matching agent (the `match-agent`
- * Edge Function, backed by OpenAI). Returns each Person with an AI-computed
- * score and reason, best first. Throws if the backend/function isn't available —
- * call sites fall back to the heuristic scorer.
+ * Edge Function, backed by OpenAI). The agent decides the ORDER and writes the
+ * reason, but the displayed `matchScore` stays the one deterministic Match
+ * model (same number the profile + radar show), so nothing disagrees across
+ * screens. Throws if the backend/function isn't available — call sites fall
+ * back to the heuristic scorer.
  */
 export async function rankWithAgent(viewer: User, candidates: Person[]): Promise<Person[]> {
   if (!supabase || candidates.length === 0) throw new Error('agent unavailable');
@@ -40,10 +44,15 @@ export async function rankWithAgent(viewer: User, candidates: Person[]): Promise
   if (!matches.length) throw new Error('agent returned no matches');
 
   const byId = new Map(matches.map((m) => [m.id, m]));
+  // Order by the agent's judgment; display the deterministic Match score.
   return candidates
     .map((p) => {
       const m = byId.get(p.id);
-      return m ? { ...p, matchScore: clamp(m.score), matchReason: m.reason || p.matchReason } : p;
+      return {
+        person: { ...p, matchScore: relevanceScore(viewer, p).overall, matchReason: m?.reason || p.matchReason },
+        aiRank: m ? clamp(m.score) : -1,
+      };
     })
-    .sort((a, b) => b.matchScore - a.matchScore);
+    .sort((a, b) => b.aiRank - a.aiRank)
+    .map((x) => x.person);
 }

@@ -19,6 +19,20 @@ export const INTEREST_POOL = [
   'Community',
 ];
 
+/** Why someone is networking right now — shown as badges on Discover. */
+export const NETWORKING_GOALS = [
+  'Hiring',
+  'New role',
+  'Co-founder',
+  'Investors',
+  'Investing',
+  'Customers',
+  'Partnerships',
+  'Mentorship',
+  'Advisors',
+  'Learning',
+];
+
 export const CURRENT_USER: User = {
   id: 'me',
   name: 'Alex Rivera',
@@ -29,6 +43,7 @@ export const CURRENT_USER: User = {
   company: 'Studio North',
   location: 'San Francisco, CA',
   interests: ['Founders', 'Product', 'AI / ML', 'Design'],
+  networkingFor: ['Co-founder', 'Investors', 'Hiring'],
 };
 
 export const PEOPLE: Person[] = [

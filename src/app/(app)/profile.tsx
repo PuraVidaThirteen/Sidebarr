@@ -142,6 +142,30 @@ export default function Profile() {
 
           <Card padded style={styles.section}>
             <View style={styles.interestsHeader}>
+              <AppText variant="headline">Networking for</AppText>
+              <Pressable hitSlop={8} accessibilityRole="button" onPress={editProfile}>
+                <AppText variant="subhead" tone="primary">
+                  Edit
+                </AppText>
+              </Pressable>
+            </View>
+            {user.networkingFor && user.networkingFor.length > 0 ? (
+              <View style={styles.interests}>
+                {user.networkingFor.map((t) => (
+                  <Tag key={t} label={t} tone="accent" />
+                ))}
+              </View>
+            ) : (
+              <Pressable onPress={editProfile} hitSlop={6}>
+                <AppText variant="subhead" tone="tertiary">
+                  Add what you&apos;re networking for so the right people reach out.
+                </AppText>
+              </Pressable>
+            )}
+          </Card>
+
+          <Card padded style={styles.section}>
+            <View style={styles.interestsHeader}>
               <AppText variant="headline">Interests</AppText>
               <Pressable hitSlop={8} accessibilityRole="button" onPress={editProfile}>
                 <AppText variant="subhead" tone="primary">

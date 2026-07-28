@@ -13,9 +13,12 @@ import type { Person, RelevanceAxis, RelevanceScore, User } from '@/data/types';
  * present on User/Person), preserving the app's mock-fallback convention.
  */
 
-// Live axes are weighted; the overall score is their weighted average ×100.
-const WEIGHTS = { interests: 0.5, mutuals: 0.3, proximity: 0.2 } as const;
-const MAX_INTEREST_OVERLAP = 3;
+// The single "Match" score (0–100): a base floor plus interest-dominant
+// weights, so a strong shared-interest overlap already reads high before the
+// graph (mutuals) and proximity fill in. FLOOR + weights = 100, capped at 98.
+const FLOOR = 10;
+const WEIGHTS = { interests: 62, mutuals: 18, proximity: 10 } as const;
+const MAX_INTEREST_OVERLAP = 2; // 2+ shared interests counts as a full overlap
 const MUTUALS_SATURATE_AT = 12;
 
 function city(location?: string | null): string {
@@ -44,8 +47,9 @@ export function relevanceScore(viewer: User, person: Person): RelevanceScore {
     { key: 'opportunity', label: 'Opportunity fit', value: 0, status: 'soon' },
   ];
 
-  const overall = Math.round(
-    (interests * WEIGHTS.interests + mutuals * WEIGHTS.mutuals + proximity * WEIGHTS.proximity) * 100,
+  const overall = Math.min(
+    98,
+    Math.round(FLOOR + interests * WEIGHTS.interests + mutuals * WEIGHTS.mutuals + proximity * WEIGHTS.proximity),
   );
 
   return { overall, axes };

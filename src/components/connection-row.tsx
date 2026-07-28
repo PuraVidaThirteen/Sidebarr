@@ -34,6 +34,18 @@ export function ConnectionRow({
           <AppText variant="footnote" tone="secondary" numberOfLines={1}>
             {person.headline}
           </AppText>
+          {person.openTo.length > 0 ? (
+            <View style={styles.goals}>
+              <Ionicons name="flag" size={11} color={theme.accent} />
+              {person.openTo.slice(0, 2).map((g) => (
+                <View key={g} style={[styles.goalPill, { backgroundColor: theme.accentSoft }]}>
+                  <AppText variant="caption" color={theme.accent} numberOfLines={1}>
+                    {g}
+                  </AppText>
+                </View>
+              ))}
+            </View>
+          ) : null}
           <AppText variant="caption" tone="tertiary" numberOfLines={1} style={styles.caption}>
             {caption ?? connection.context}
           </AppText>
@@ -70,6 +82,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md },
   main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   info: { flex: 1, gap: 1 },
+  goals: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 5, marginTop: 4 },
+  goalPill: { paddingHorizontal: Spacing.sm, paddingVertical: 2, borderRadius: Radius.pill },
   caption: { marginTop: 2 },
   actions: { flexDirection: 'row', gap: Spacing.sm },
   actionBtn: {

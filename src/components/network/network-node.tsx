@@ -40,8 +40,11 @@ export type NetworkNodeProps = {
   pulse?: boolean;
   /** Let the user drag this bubble around the canvas. */
   draggable?: boolean;
-  /** Small badge on the top-right corner — e.g. "events available here". */
-  cornerBadge?: { icon: IconName; color: string };
+  /**
+   * Small badge on the top-right corner — e.g. "events available here". When
+   * `count` > 1 the badge widens into a pill showing the number.
+   */
+  cornerBadge?: { icon: IconName; color: string; count?: number };
   /** Entrance stagger order. */
   index?: number;
   onPress?: () => void;
@@ -160,12 +163,13 @@ export function NetworkNode({
           )}
 
           {cornerBadge ? (
-            <View
-              style={[
-                styles.badge,
-                { backgroundColor: cornerBadge.color, borderColor: theme.background },
-              ]}>
-              <Ionicons name={cornerBadge.icon} size={11} color="#FFFFFF" />
+            <View style={[styles.badge, { backgroundColor: cornerBadge.color, borderColor: theme.background }]}>
+              <Ionicons name={cornerBadge.icon} size={10} color="#FFFFFF" />
+              {cornerBadge.count != null && cornerBadge.count > 1 ? (
+                <AppText variant="caption" color="#FFFFFF" style={styles.badgeCount}>
+                  {cornerBadge.count}
+                </AppText>
+              ) : null}
             </View>
           ) : null}
         </View>
@@ -212,11 +216,15 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -3,
     right: -3,
-    width: 20,
+    minWidth: 20,
     height: 20,
     borderRadius: 10,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 1,
+    paddingHorizontal: 3,
     borderWidth: 2,
   },
+  badgeCount: { fontSize: 11, lineHeight: 13, fontWeight: '800' },
 });

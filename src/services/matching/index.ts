@@ -1,6 +1,7 @@
 import type { Person, User } from '@/data/types';
 
 import { heuristicScorer } from './heuristic';
+import { relevanceScore } from './relevance';
 import type { MatchProfile, MatchResult } from './types';
 
 export type { MatchProfile, MatchResult, MatchScorer } from './types';
@@ -22,9 +23,14 @@ const candidateProfile = (p: Person): MatchProfile => ({
   mutualConnections: p.mutualConnections,
 });
 
-/** Score one candidate for a viewer. */
+/**
+ * Score one candidate for a viewer. The number is the single, explainable
+ * "Match" (the 5-axis relevance model, same one the radar breaks down); the
+ * reason sentence comes from the heuristic. One score, shown everywhere.
+ */
 export function scorePerson(viewer: User, candidate: Person): MatchResult {
-  return scorer.score(viewerProfile(viewer), candidateProfile(candidate));
+  const { reason } = scorer.score(viewerProfile(viewer), candidateProfile(candidate));
+  return { score: relevanceScore(viewer, candidate).overall, reason };
 }
 
 /**

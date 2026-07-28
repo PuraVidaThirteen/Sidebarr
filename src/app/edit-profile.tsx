@@ -13,7 +13,7 @@ import { TextField } from '@/components/ui/text-field';
 import { AppText } from '@/components/ui/text';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
-import { INTEREST_POOL } from '@/data/mock';
+import { INTEREST_POOL, NETWORKING_GOALS } from '@/data/mock';
 import { useTheme } from '@/hooks/use-theme';
 
 export default function EditProfile() {
@@ -26,12 +26,15 @@ export default function EditProfile() {
   const [company, setCompany] = useState(user?.company ?? '');
   const [location, setLocation] = useState(user?.location ?? '');
   const [interests, setInterests] = useState<string[]>(user?.interests ?? []);
+  const [networkingFor, setNetworkingFor] = useState<string[]>(user?.networkingFor ?? []);
   const [saving, setSaving] = useState(false);
 
   if (!user) return <Redirect href="/(auth)/welcome" />;
 
   const toggle = (label: string) =>
     setInterests((prev) => (prev.includes(label) ? prev.filter((x) => x !== label) : [...prev, label]));
+  const toggleGoal = (label: string) =>
+    setNetworkingFor((prev) => (prev.includes(label) ? prev.filter((x) => x !== label) : [...prev, label]));
 
   const save = () => {
     if (!name.trim() || saving) return;
@@ -42,6 +45,7 @@ export default function EditProfile() {
       company: company.trim() || undefined,
       location: location.trim() || undefined,
       interests,
+      networkingFor,
     });
     router.back();
   };
@@ -66,6 +70,18 @@ export default function EditProfile() {
             <TextField label="Headline" icon="briefcase-outline" placeholder="Founder & Product Lead" value={headline} onChangeText={setHeadline} />
             <CompanyField value={company} onChange={setCompany} />
             <LocationField value={location} onChange={setLocation} />
+          </View>
+
+          <AppText variant="subhead" tone="secondary" style={styles.interestsLabel}>
+            Networking for
+          </AppText>
+          <AppText variant="footnote" tone="tertiary" style={styles.sectionHint}>
+            What you&apos;re here for right now — shown on your card so the right people reach out.
+          </AppText>
+          <View style={styles.interests}>
+            {NETWORKING_GOALS.map((label) => (
+              <Tag key={label} label={label} selected={networkingFor.includes(label)} onPress={() => toggleGoal(label)} />
+            ))}
           </View>
 
           <AppText variant="subhead" tone="secondary" style={styles.interestsLabel}>
@@ -94,7 +110,8 @@ const styles = StyleSheet.create({
   scroll: { paddingTop: Spacing.lg, paddingBottom: Spacing.xxl },
   avatar: { alignItems: 'center', marginBottom: Spacing.xl },
   fields: { gap: Spacing.lg },
-  interestsLabel: { marginTop: Spacing.xxl, marginBottom: Spacing.md, marginLeft: 2 },
+  interestsLabel: { marginTop: Spacing.xxl, marginBottom: Spacing.sm, marginLeft: 2 },
+  sectionHint: { marginBottom: Spacing.md, marginLeft: 2 },
   interests: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   footer: { paddingBottom: Spacing.lg, paddingTop: Spacing.sm },
 });

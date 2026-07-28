@@ -239,14 +239,14 @@ export default function NetworkMap() {
             <View style={[styles.scorePill, { backgroundColor: theme.surfaceSunken }]}>
               <Ionicons name="pulse" size={14} color={clusterColor} />
               <AppText variant="footnote" color={clusterColor}>
-                {scores.get(person.id)?.overall ?? 0}% relevant to you
+                {scores.get(person.id)?.overall ?? 0}% match
               </AppText>
             </View>
           </View>
 
           <Card padded style={styles.radarCard}>
             <AppText variant="headline" style={styles.cardTitle}>
-              Why they&apos;re relevant
+              Why you match
             </AppText>
             <PersonRelevanceRadar score={scores.get(person.id) ?? relevanceScore(user, person)} color={clusterColor} />
           </Card>

@@ -10,7 +10,7 @@ import { TextField } from '@/components/ui/text-field';
 import { AppText } from '@/components/ui/text';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
-import { INTEREST_POOL } from '@/data/mock';
+import { INTEREST_POOL, NETWORKING_GOALS } from '@/data/mock';
 import { useTheme } from '@/hooks/use-theme';
 
 const MIN_INTERESTS = 3;
@@ -22,12 +22,15 @@ export default function Onboarding() {
 
   const [headline, setHeadline] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
+  const [goals, setGoals] = useState<string[]>([]);
 
   // Nothing to set up if you're not signed in.
   if (!user) return <Redirect href="/(auth)/welcome" />;
 
   const toggle = (label: string) =>
     setSelected((prev) => (prev.includes(label) ? prev.filter((x) => x !== label) : [...prev, label]));
+  const toggleGoal = (label: string) =>
+    setGoals((prev) => (prev.includes(label) ? prev.filter((x) => x !== label) : [...prev, label]));
 
   const enough = selected.length >= MIN_INTERESTS;
 
@@ -35,6 +38,7 @@ export default function Onboarding() {
     if (!enough) return;
     updateUser({
       interests: selected,
+      ...(goals.length ? { networkingFor: goals } : {}),
       ...(headline.trim() ? { headline: headline.trim() } : {}),
     });
     router.replace('/(app)/discover');
@@ -81,6 +85,23 @@ export default function Onboarding() {
             <Tag key={label} label={label} selected={selected.includes(label)} onPress={() => toggle(label)} />
           ))}
         </View>
+
+        <View style={styles.interestsHeader}>
+          <AppText variant="subhead" tone="secondary">
+            Networking for
+          </AppText>
+          <AppText variant="caption" tone="tertiary">
+            optional
+          </AppText>
+        </View>
+        <AppText variant="footnote" tone="tertiary" style={styles.goalsHint}>
+          What are you here for? This shows on your card so the right people reach out.
+        </AppText>
+        <View style={styles.tags}>
+          {NETWORKING_GOALS.map((label) => (
+            <Tag key={label} label={label} selected={goals.includes(label)} onPress={() => toggleGoal(label)} />
+          ))}
+        </View>
       </ScrollView>
 
       <View style={styles.footer}>
@@ -109,6 +130,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xxl,
     marginBottom: Spacing.md,
   },
+  goalsHint: { marginTop: -Spacing.xs, marginBottom: Spacing.md },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   footer: { paddingBottom: Spacing.lg, paddingTop: Spacing.sm },
 });

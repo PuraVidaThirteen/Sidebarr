@@ -15,6 +15,7 @@ type ProfileRow = {
   avatar_url: string | null;
   email: string | null;
   interests: string[] | null;
+  open_to?: string[] | null;
   discoverable?: boolean | null;
   notif_prefs?: Partial<NotifPrefs> | null;
 };
@@ -30,6 +31,7 @@ function rowToUser(row: ProfileRow, authUser?: SupabaseUser | null): User {
     email: row.email ?? authUser?.email ?? '',
     provider: 'email',
     interests: row.interests ?? [],
+    networkingFor: row.open_to ?? [],
     discoverable: row.discoverable ?? true,
     notifPrefs: { ...DEFAULT_NOTIF_PREFS, ...(row.notif_prefs ?? {}) },
   };
@@ -145,6 +147,7 @@ export async function updateProfile(userId: string, patch: Partial<User>): Promi
   if (patch.company !== undefined) row.company = patch.company;
   if (patch.location !== undefined) row.location = patch.location;
   if (patch.interests !== undefined) row.interests = patch.interests;
+  if (patch.networkingFor !== undefined) row.open_to = patch.networkingFor;
   if (patch.avatar !== undefined) row.avatar_url = patch.avatar;
   if (patch.email !== undefined) row.email = patch.email;
   if (patch.discoverable !== undefined) row.discoverable = patch.discoverable;

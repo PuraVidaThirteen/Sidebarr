@@ -2,12 +2,18 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { LogBox } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { Colors } from '@/constants/theme';
 import { AuthProvider, useAuth } from '@/context/auth';
 import { useScheme } from '@/hooks/use-theme';
+
+// Benign dev-only noise from React Native's classic Animated (Modal/navigation
+// transitions finishing after their listener detaches). Not from our code, and
+// it never fires in release builds — quiet just this one message.
+LogBox.ignoreLogs(['Sending `onAnimatedValueUpdate`']);
 
 SplashScreen.preventAutoHideAsync();
 
