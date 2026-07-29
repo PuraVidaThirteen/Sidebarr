@@ -6,13 +6,13 @@
 
 -- Alex is the demo "current user"; the other six are discoverable people.
 insert into profiles (id, name, headline, company, location, avatar_url, email, provider, interests, open_to) values
-  ('00000000-0000-0000-0000-0000000000a0', 'Alex Rivera',   'Founder & Product Lead',                    'Studio North',       'San Francisco, CA', 'https://i.pravatar.cc/320?img=12', 'alex@networkapp.io', 'email', array['Founders','Product','AI / ML','Design'], array[]::text[]),
-  ('00000000-0000-0000-0000-0000000000a1', 'Maya Chen',     'Seed investor · ex-Product @ Stripe',       'Ridgeline Ventures', 'San Francisco, CA', 'https://i.pravatar.cc/320?img=5',  null, null, array['Investing','AI / ML','Fintech','Founders'], array['Investing','Advising']),
-  ('00000000-0000-0000-0000-0000000000a2', 'Daniel Okafor', 'Founder @ Loopwork · building async teams',  'Loopwork',           'Remote',            'https://i.pravatar.cc/320?img=13', null, null, array['Founders','Product','Growth'], array['Co-building','Feedback swaps']),
-  ('00000000-0000-0000-0000-0000000000a3', 'Priya Nair',    'Design leader · scaling design systems',    'Northwind',          'New York, NY',      'https://i.pravatar.cc/320?img=9',  null, null, array['Design','Product','Community'], array['Mentoring','Speaking']),
-  ('00000000-0000-0000-0000-0000000000a4', 'Marcus Bell',   'GTM & partnerships · fintech',              'Cadence',            'Austin, TX',        'https://i.pravatar.cc/320?img=3',  null, null, array['Sales','Fintech','Growth'], array['Partnerships','Intros']),
-  ('00000000-0000-0000-0000-0000000000a5', 'Sofia Almeida', 'ML engineer · LLM infrastructure',          'Vector Labs',        'Lisbon, PT',        'https://i.pravatar.cc/320?img=16', null, null, array['AI / ML','Engineering','Founders'], array['Collaborating','Hiring']),
-  ('00000000-0000-0000-0000-0000000000a6', 'Jordan Wells',  'Community builder · runs 3 founder circles', 'Assembly',           'San Francisco, CA', 'https://i.pravatar.cc/320?img=11', null, null, array['Community','Founders','Marketing'], array['Intros','Events'])
+  ('00000000-0000-0000-0000-0000000000a0', 'Alex Rivera',   'Founder & Product Lead',                    'Studio North',       'San Francisco, CA', 'https://i.pravatar.cc/320?img=12', 'alex@networkapp.io', 'email', array['Founders','Product','AI / ML','Design'], array['Co-founder','Hiring']),
+  ('00000000-0000-0000-0000-0000000000a1', 'Maya Chen',     'Seed investor · ex-Product @ Stripe',       'Ridgeline Ventures', 'San Francisco, CA', 'https://i.pravatar.cc/320?img=5',  null, null, array['Investing','AI / ML','Fintech','Founders'], array['Investing','Advisors']),
+  ('00000000-0000-0000-0000-0000000000a2', 'Daniel Okafor', 'Founder @ Loopwork · building async teams',  'Loopwork',           'Remote',            'https://i.pravatar.cc/320?img=13', null, null, array['Founders','Product','Growth'], array['Co-founder','Investors']),
+  ('00000000-0000-0000-0000-0000000000a3', 'Priya Nair',    'Design leader · scaling design systems',    'Northwind',          'New York, NY',      'https://i.pravatar.cc/320?img=9',  null, null, array['Design','Product','Community'], array['Mentorship','Partnerships']),
+  ('00000000-0000-0000-0000-0000000000a4', 'Marcus Bell',   'GTM & partnerships · fintech',              'Cadence',            'Austin, TX',        'https://i.pravatar.cc/320?img=3',  null, null, array['Sales','Fintech','Growth'], array['Partnerships','Customers']),
+  ('00000000-0000-0000-0000-0000000000a5', 'Sofia Almeida', 'ML engineer · LLM infrastructure',          'Vector Labs',        'Lisbon, PT',        'https://i.pravatar.cc/320?img=16', null, null, array['AI / ML','Engineering','Founders'], array['New role','Learning']),
+  ('00000000-0000-0000-0000-0000000000a6', 'Jordan Wells',  'Community builder · runs 3 founder circles', 'Assembly',           'San Francisco, CA', 'https://i.pravatar.cc/320?img=11', null, null, array['Community','Founders','Marketing'], array['Investors','Partnerships'])
 on conflict (id) do nothing;
 
 insert into events (id, source, title, host, cover_url, starts_at, venue, city, format, price, tags) values

@@ -5,6 +5,8 @@ import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { EventPickerSheet } from '@/components/network/event-picker-sheet';
+import { GroupInviteModal } from '@/components/network/group-invite-modal';
 import { NetworkBreadcrumb } from '@/components/network/network-breadcrumb';
 import { NetworkGalaxy } from '@/components/network/network-galaxy';
 import { NetworkOrbit, type OrbitMember } from '@/components/network/network-orbit';
@@ -18,7 +20,9 @@ import { useAuth } from '@/context/auth';
 import type { Constellation, NetworkEvent, Person, RelevanceScore } from '@/data/types';
 import { useTheme } from '@/hooks/use-theme';
 import { getEvents } from '@/services/data/events';
-import { getNetworkPeople } from '@/services/data/network';
+import { createGroupThread } from '@/services/data/groups';
+import { getConversations } from '@/services/data/messages';
+import { getNetworkPeople, type NetworkMember, type NetworkTie } from '@/services/data/network';
 import { buildConstellations, KIND_COLOR } from '@/services/matching/clustering';
 import { relevanceScore } from '@/services/matching/relevance';
 
@@ -35,8 +39,9 @@ export default function NetworkMap() {
   const { user } = useAuth();
   const { width } = useWindowDimensions();
 
-  const [people, setPeople] = useState<Person[]>([]);
+  const [roster, setRoster] = useState<NetworkMember[]>([]);
   const [events, setEvents] = useState<NetworkEvent[]>([]);
+  const [activityById, setActivityById] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
 
   const [level, setLevel] = useState<Level>('galaxy');
@@ -44,16 +49,27 @@ export default function NetworkMap() {
   const [person, setPerson] = useState<Person | null>(null);
   const [overflowOpen, setOverflowOpen] = useState(false);
 
+  // Invite mode: multi-select people → pick an event → AI group invite → chat.
+  const [inviteMode, setInviteMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [eventPickerOpen, setEventPickerOpen] = useState(false);
+  const [inviteEvent, setInviteEvent] = useState<NetworkEvent | null>(null);
+
   // Recompute the map from fresh data whenever the tab regains focus. Drill
   // state is preserved so tabbing away and back doesn't reset your position.
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      Promise.all([getNetworkPeople(), getEvents().catch(() => [] as NetworkEvent[])])
-        .then(([ppl, evs]) => {
+      Promise.all([
+        getNetworkPeople(),
+        getEvents().catch(() => [] as NetworkEvent[]),
+        getConversations().catch(() => []),
+      ])
+        .then(([ppl, evs, convos]) => {
           if (!active) return;
-          setPeople(ppl);
+          setRoster(ppl);
           setEvents(evs);
+          setActivityById(new Map(convos.map((c) => [c.person.id, c.lastAt])));
         })
         .finally(() => active && setLoading(false));
       return () => {
@@ -62,10 +78,15 @@ export default function NetworkMap() {
     }, []),
   );
 
+  const people = useMemo(() => roster.map((m) => m.person), [roster]);
+  const tieById = useMemo(() => new Map(roster.map((m) => [m.person.id, m.tie])), [roster]);
   const peopleById = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
   const scores = useMemo<Map<string, RelevanceScore>>(
-    () => new Map(user ? people.map((p) => [p.id, relevanceScore(user, p)]) : []),
-    [user, people],
+    () =>
+      new Map(
+        user ? people.map((p) => [p.id, relevanceScore(user, p, { lastActivityAt: activityById.get(p.id) })]) : [],
+      ),
+    [user, people, activityById],
   );
   const constellations = useMemo(() => (user ? buildConstellations(user, people) : []), [user, people]);
 
@@ -90,10 +111,15 @@ export default function NetworkMap() {
     return cluster.memberIds
       .map((id) => {
         const p = peopleById.get(id);
-        return p ? { person: p, overall: scores.get(id)?.overall ?? 0 } : null;
+        return p ? { person: p, overall: scores.get(id)?.overall ?? 0, tie: tieById.get(id) ?? 'suggested' } : null;
       })
       .filter((m): m is OrbitMember => m !== null);
-  }, [cluster, peopleById, scores]);
+  }, [cluster, peopleById, scores, tieById]);
+
+  const selectedPeople = useMemo(
+    () => roster.filter((m) => selectedIds.has(m.person.id)).map((m) => m.person),
+    [roster, selectedIds],
+  );
 
   const personEvents = useMemo(() => {
     if (!person) return [];
@@ -123,10 +149,41 @@ export default function NetworkMap() {
     if (index === 0) {
       setLevel('galaxy');
       setPerson(null);
+      exitInvite(); // invite/selection is scoped to a constellation, not the top level
     } else if (index === 1) {
       setLevel('orbit');
       setPerson(null);
       setOverflowOpen(false);
+    }
+  };
+
+  const toggleSelect = (id: string) =>
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const selectedCountFor = (c: Constellation) => c.memberIds.filter((id) => selectedIds.has(id)).length;
+  const exitInvite = () => {
+    setInviteMode(false);
+    setSelectedIds(new Set());
+    setInviteEvent(null);
+    setEventPickerOpen(false);
+  };
+  const startGroup = async (message: string) => {
+    if (!inviteEvent || selectedPeople.length === 0) return;
+    try {
+      const threadId = await createGroupThread({
+        title: inviteEvent.title,
+        eventId: inviteEvent.id,
+        members: selectedPeople,
+        firstMessage: message,
+      });
+      exitInvite();
+      router.push(`/group/${threadId}` as Href);
+    } catch {
+      exitInvite();
     }
   };
 
@@ -135,6 +192,14 @@ export default function NetworkMap() {
   if (level === 'person' && person) crumbs.push({ key: 'person', label: person.name.split(' ')[0] });
 
   const clusterColor = cluster ? theme[KIND_COLOR[cluster.kind]] : theme.primary;
+
+  // Key for the node badges: how each person is tied to you.
+  const tieKey: { tie: NetworkTie; icon: keyof typeof Ionicons.glyphMap; color: string; label: string }[] = [
+    { tie: 'connected', icon: 'checkmark', color: theme.success, label: 'Connected' },
+    { tie: 'requested', icon: 'time', color: theme.warning, label: 'Requested' },
+    { tie: 'suggested', icon: 'sparkles', color: theme.primary, label: 'Suggested' },
+  ];
+  const showLegend = !loading && constellations.length > 0 && level !== 'person';
 
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
@@ -145,23 +210,62 @@ export default function NetworkMap() {
               Network
             </AppText>
             <AppText variant="footnote" tone="secondary" style={styles.subtitle}>
-              {level === 'galaxy'
-                ? 'A relevance map of your network. Tap a constellation to explore.'
-                : level === 'orbit'
-                  ? 'Closer to the center means more relevant to you right now.'
-                  : 'Why this person matters — and what to do about it.'}
+              {inviteMode
+                ? 'Tap people to invite, then choose an event.'
+                : level === 'galaxy'
+                  ? 'A relevance map of your network. Tap a constellation to explore.'
+                  : level === 'orbit'
+                    ? 'Closer to the center means more relevant to you right now.'
+                    : 'Why this person matters — and what to do about it.'}
             </AppText>
           </View>
-          <Pressable
-            onPress={() => router.push('/(app)/profile' as Href)}
-            accessibilityLabel="Your profile"
-            hitSlop={6}>
-            <Avatar name={user.name} uri={user.avatar} size={40} />
-          </Pressable>
+          <View style={styles.headerActions}>
+            <Pressable
+              onPress={() => router.push('/messages' as Href)}
+              accessibilityLabel="Messages"
+              style={[styles.iconBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <Ionicons name="chatbubble-ellipses-outline" size={18} color={theme.text} />
+            </Pressable>
+            {level === 'orbit' ? (
+              <Pressable
+                onPress={() => (inviteMode ? exitInvite() : setInviteMode(true))}
+                accessibilityLabel={inviteMode ? 'Cancel invite' : 'Invite people to an event'}
+                style={[
+                  styles.iconBtn,
+                  { backgroundColor: inviteMode ? theme.primary : theme.surface, borderColor: theme.border },
+                ]}>
+                <Ionicons
+                  name={inviteMode ? 'close' : 'paper-plane-outline'}
+                  size={18}
+                  color={inviteMode ? theme.onPrimary : theme.text}
+                />
+              </Pressable>
+            ) : null}
+            <Pressable
+              onPress={() => router.push('/(app)/profile' as Href)}
+              accessibilityLabel="Your profile"
+              hitSlop={6}>
+              <Avatar name={user.name} uri={user.avatar} size={40} />
+            </Pressable>
+          </View>
         </View>
         <View style={styles.breadcrumb}>
           <NetworkBreadcrumb crumbs={crumbs} onJump={jump} />
         </View>
+        {showLegend ? (
+          <View style={styles.legend}>
+            {tieKey.map((k) => (
+              <View key={k.tie} style={styles.legendItem}>
+                <View style={[styles.legendDot, { backgroundColor: k.color }]}>
+                  <Ionicons name={k.icon} size={9} color="#FFFFFF" />
+                </View>
+                <AppText variant="caption" tone="tertiary">
+                  {k.label}
+                </AppText>
+              </View>
+            ))}
+          </View>
+        ) : null}
       </SafeAreaView>
 
       {loading ? (
@@ -187,6 +291,8 @@ export default function NetworkMap() {
             user={user}
             constellations={constellations}
             eventsByCluster={eventsByCluster}
+            inviteMode={inviteMode}
+            selectedCountFor={selectedCountFor}
             onSelect={selectCluster}
           />
         </View>
@@ -220,6 +326,9 @@ export default function NetworkMap() {
               constellation={cluster}
               members={members}
               events={eventsByCluster.get(cluster.id) ?? []}
+              inviteMode={inviteMode}
+              selectedIds={selectedIds}
+              onToggleSelect={toggleSelect}
               onSelectPerson={selectPerson}
               onSelectEvent={(e) => router.push(`/event/${e.id}` as Href)}
               onOverflow={() => setOverflowOpen(true)}
@@ -293,6 +402,45 @@ export default function NetworkMap() {
           </View>
         </ScrollView>
       ) : null}
+
+      {inviteMode ? (
+        <View style={[styles.inviteBar, { backgroundColor: theme.surfaceElevated, borderTopColor: theme.border }]}>
+          <View style={styles.flex}>
+            <AppText variant="headline">
+              {selectedPeople.length} {selectedPeople.length === 1 ? 'person' : 'people'} selected
+            </AppText>
+            <AppText variant="footnote" tone="tertiary" numberOfLines={1}>
+              {selectedPeople.length > 0 ? 'Add more, or choose an event' : 'Tap people to add them'}
+            </AppText>
+          </View>
+          <View style={styles.inviteBtn}>
+            <Button
+              label="Choose event"
+              icon="calendar-outline"
+              disabled={selectedPeople.length === 0}
+              onPress={() => setEventPickerOpen(true)}
+            />
+          </View>
+        </View>
+      ) : null}
+
+      <EventPickerSheet
+        visible={eventPickerOpen}
+        events={cluster ? (eventsByCluster.get(cluster.id) ?? []) : []}
+        onClose={() => setEventPickerOpen(false)}
+        onPick={(e) => {
+          setEventPickerOpen(false);
+          setInviteEvent(e);
+        }}
+      />
+      <GroupInviteModal
+        visible={inviteEvent !== null}
+        user={user}
+        people={selectedPeople}
+        event={inviteEvent}
+        onClose={() => setInviteEvent(null)}
+        onStart={startGroup}
+      />
     </View>
   );
 }
@@ -301,8 +449,34 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   header: { paddingHorizontal: Spacing.xl, paddingTop: Spacing.sm },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.md },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  iconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   subtitle: { marginTop: 2 },
+  inviteBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.xxl,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  inviteBtn: { minWidth: 150 },
   breadcrumb: { marginTop: Spacing.md },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md, marginTop: Spacing.sm },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
+  legendDot: { width: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.xl, gap: Spacing.sm },
   emptyTitle: { marginTop: Spacing.sm },
   emptyBody: { marginBottom: Spacing.md },

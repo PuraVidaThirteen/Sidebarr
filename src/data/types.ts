@@ -107,6 +107,24 @@ export type RelevanceScore = {
   axes: RelevanceAxis[];
 };
 
+/** A multi-person group chat (e.g. "let's all go to this event"). */
+export type GroupThread = {
+  id: string;
+  title: string;
+  eventId?: string | null;
+  members: Person[];
+  createdBy: string;
+};
+
+export type GroupMessage = {
+  id: string;
+  threadId: string;
+  senderId: string;
+  body: string;
+  createdAt: string;
+  mine: boolean;
+};
+
 export type ConnectionStatus = 'connected' | 'pending' | 'incoming';
 
 export type Connection = {

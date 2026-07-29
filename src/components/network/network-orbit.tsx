@@ -4,6 +4,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { useTheme } from '@/hooks/use-theme';
 import type { Constellation, NetworkEvent, Person, User } from '@/data/types';
 import { KIND_COLOR } from '@/services/matching/clustering';
+import type { NetworkTie } from '@/services/data/network';
 
 import { NetworkNode } from './network-node';
 
@@ -11,7 +12,7 @@ const CENTER_SIZE = 60;
 /** Individually-rendered people before the rest collapse into a +N node. */
 export const ORBIT_TOP_N = 8;
 
-export type OrbitMember = { person: Person; overall: number };
+export type OrbitMember = { person: Person; overall: number; tie: NetworkTie };
 
 /**
  * Orbit: people inside one constellation on concentric rings. Distance from
@@ -26,6 +27,9 @@ export function NetworkOrbit({
   constellation,
   members,
   events,
+  inviteMode,
+  selectedIds,
+  onToggleSelect,
   onSelectPerson,
   onSelectEvent,
   onOverflow,
@@ -36,12 +40,21 @@ export function NetworkOrbit({
   constellation: Constellation;
   members: OrbitMember[];
   events: NetworkEvent[];
+  inviteMode?: boolean;
+  selectedIds?: Set<string>;
+  onToggleSelect?: (id: string) => void;
   onSelectPerson: (p: Person) => void;
   onSelectEvent: (e: NetworkEvent) => void;
   onOverflow: () => void;
 }) {
   const theme = useTheme();
   const color = theme[KIND_COLOR[constellation.kind]];
+  const tieBadge = (tie: NetworkTie) =>
+    tie === 'connected'
+      ? { icon: 'checkmark' as const, color: theme.success }
+      : tie === 'requested'
+        ? { icon: 'time' as const, color: theme.warning }
+        : { icon: 'sparkles' as const, color: theme.primary };
   const cx = width / 2;
   const cy = height / 2;
   const maxR = Math.min(width, height) / 2 - 46;
@@ -101,10 +114,12 @@ export function NetworkOrbit({
           avatarName={m.person.name}
           avatarUri={m.person.avatar}
           label={m.person.name.split(' ')[0]}
+          cornerBadge={tieBadge(m.tie)}
+          selected={inviteMode && selectedIds?.has(m.person.id)}
           index={k + 1}
           draggable
-          onPress={() => onSelectPerson(m.person)}
-          accessibilityLabel={`${m.person.name}, ${m.overall}% relevant`}
+          onPress={() => (inviteMode ? onToggleSelect?.(m.person.id) : onSelectPerson(m.person))}
+          accessibilityLabel={`${m.person.name}, ${m.tie}, ${m.overall}% match`}
         />
       ))}
 

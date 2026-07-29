@@ -45,6 +45,8 @@ export type NetworkNodeProps = {
    * `count` > 1 the badge widens into a pill showing the number.
    */
   cornerBadge?: { icon: IconName; color: string; count?: number };
+  /** Invite-mode selection state — draws a highlight ring + check badge. */
+  selected?: boolean;
   /** Entrance stagger order. */
   index?: number;
   onPress?: () => void;
@@ -68,11 +70,14 @@ export function NetworkNode({
   pulse,
   draggable,
   cornerBadge,
+  selected,
   index = 0,
   onPress,
   accessibilityLabel,
 }: NetworkNodeProps) {
   const theme = useTheme();
+  // In invite mode a selected node shows a primary check, overriding any badge.
+  const badge = selected ? { icon: 'checkmark' as IconName, color: theme.primary } : cornerBadge;
   const breathe = useSharedValue(1);
   const pressed = useSharedValue(0);
   const dragX = useSharedValue(0);
@@ -139,6 +144,14 @@ export function NetworkNode({
         accessibilityLabel={accessibilityLabel ?? label}>
         <View
           style={[styles.disc, { width: size, height: size, borderRadius: size / 2, opacity: dimmed ? 0.55 : 1 }]}>
+          {selected ? (
+            <View
+              style={[
+                styles.selectRing,
+                { width: size + 10, height: size + 10, borderRadius: (size + 10) / 2, borderColor: theme.primary },
+              ]}
+            />
+          ) : null}
           {isCluster ? (
             <View
               style={[
@@ -162,12 +175,12 @@ export function NetworkNode({
             <Avatar name={avatarName ?? '?'} uri={avatarUri} size={size} ring={color} />
           )}
 
-          {cornerBadge ? (
-            <View style={[styles.badge, { backgroundColor: cornerBadge.color, borderColor: theme.background }]}>
-              <Ionicons name={cornerBadge.icon} size={10} color="#FFFFFF" />
-              {cornerBadge.count != null && cornerBadge.count > 1 ? (
+          {badge ? (
+            <View style={[styles.badge, { backgroundColor: badge.color, borderColor: theme.background }]}>
+              <Ionicons name={badge.icon} size={10} color="#FFFFFF" />
+              {badge.count != null && badge.count > 1 ? (
                 <AppText variant="caption" color="#FFFFFF" style={styles.badgeCount}>
-                  {cornerBadge.count}
+                  {badge.count}
                 </AppText>
               ) : null}
             </View>
@@ -209,6 +222,7 @@ function withAlpha(color: string, alpha: number): string {
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', alignItems: 'center', gap: 4 },
   disc: { alignItems: 'center', justifyContent: 'center' },
+  selectRing: { position: 'absolute', borderWidth: 2.5 },
   clusterDisc: { alignItems: 'center', justifyContent: 'center', borderWidth: 1.5 },
   count: { marginTop: 1, fontWeight: '700' },
   label: { maxWidth: 88, marginTop: 2 },

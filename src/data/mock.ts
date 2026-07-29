@@ -58,7 +58,7 @@ export const PEOPLE: Person[] = [
     matchReason: 'Both focused on early-stage AI products',
     interests: ['Investing', 'AI / ML', 'Fintech', 'Founders'],
     mutualConnections: 8,
-    openTo: ['Investing', 'Advising'],
+    openTo: ['Investing', 'Advisors'],
   },
   {
     id: 'p2',
@@ -71,7 +71,7 @@ export const PEOPLE: Person[] = [
     matchReason: 'Fellow founder in the productivity space',
     interests: ['Founders', 'Product', 'Growth'],
     mutualConnections: 5,
-    openTo: ['Co-building', 'Feedback swaps'],
+    openTo: ['Co-founder', 'Investors'],
   },
   {
     id: 'p3',
@@ -84,7 +84,7 @@ export const PEOPLE: Person[] = [
     matchReason: 'Shares your interest in Design & Product',
     interests: ['Design', 'Product', 'Community'],
     mutualConnections: 12,
-    openTo: ['Mentoring', 'Speaking'],
+    openTo: ['Mentorship', 'Partnerships'],
   },
   {
     id: 'p4',
@@ -97,7 +97,7 @@ export const PEOPLE: Person[] = [
     matchReason: 'Strong overlap in Fintech & Growth',
     interests: ['Sales', 'Fintech', 'Growth'],
     mutualConnections: 3,
-    openTo: ['Partnerships', 'Intros'],
+    openTo: ['Partnerships', 'Customers'],
   },
   {
     id: 'p5',
@@ -110,7 +110,7 @@ export const PEOPLE: Person[] = [
     matchReason: 'Deep in AI / ML like you',
     interests: ['AI / ML', 'Engineering', 'Founders'],
     mutualConnections: 2,
-    openTo: ['Collaborating', 'Hiring'],
+    openTo: ['New role', 'Learning'],
   },
   {
     id: 'p6',
@@ -123,7 +123,7 @@ export const PEOPLE: Person[] = [
     matchReason: 'Connector with mutual founder friends',
     interests: ['Community', 'Founders', 'Marketing'],
     mutualConnections: 21,
-    openTo: ['Intros', 'Events'],
+    openTo: ['Investors', 'Partnerships'],
   },
 ];
 

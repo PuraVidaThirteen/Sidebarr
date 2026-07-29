@@ -18,6 +18,7 @@ import { useAuth } from '@/context/auth';
 import type { Person } from '@/data/types';
 import { pluralize } from '@/utils/format';
 import { useTheme } from '@/hooks/use-theme';
+import { getMessages } from '@/services/data/messages';
 import { getPersonById, sendConnectionRequest } from '@/services/data/people';
 import { scorePerson } from '@/services/matching';
 import { relevanceScore } from '@/services/matching/relevance';
@@ -33,6 +34,7 @@ export default function PersonDetail() {
   const [loading, setLoading] = useState(true);
   const [connected, setConnected] = useState(false);
   const [introOpen, setIntroOpen] = useState(false);
+  const [lastActivityAt, setLastActivityAt] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -55,6 +57,17 @@ export default function PersonDetail() {
     };
   }, [id, user]);
 
+  // Recent-activity signal for the match radar: when we last messaged.
+  useEffect(() => {
+    let active = true;
+    getMessages(id)
+      .then((msgs) => active && setLastActivityAt(msgs.length ? msgs[msgs.length - 1].createdAt : null))
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
   if (loading) {
     return (
       <SafeAreaView style={[styles.missing, { backgroundColor: theme.background }]}>
@@ -72,7 +85,7 @@ export default function PersonDetail() {
     );
   }
 
-  const relevance = user ? relevanceScore(user, person) : null;
+  const relevance = user ? relevanceScore(user, person, { lastActivityAt }) : null;
 
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>

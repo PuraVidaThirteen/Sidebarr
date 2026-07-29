@@ -53,6 +53,7 @@ function RootNavigator() {
         <Stack.Screen name="settings-notifications" />
         <Stack.Screen name="messages" />
         <Stack.Screen name="chat/[id]" />
+        <Stack.Screen name="group/[id]" />
         <Stack.Screen name="person/[id]" options={{ presentation: 'card', headerShown: false }} />
         <Stack.Screen name="event/[id]" options={{ presentation: 'card', headerShown: false }} />
       </Stack>

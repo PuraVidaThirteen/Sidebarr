@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
+import { type Href, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EventCard } from '@/components/event-card';
@@ -23,6 +24,7 @@ const FILTERS: { key: Filter; label: string }[] = [
 
 export default function Events() {
   const theme = useTheme();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const [filter, setFilter] = useState<Filter>('all');
   const [allEvents, setAllEvents] = useState<NetworkEvent[]>(EVENTS);
@@ -74,17 +76,25 @@ export default function Events() {
             <AppText variant="title1" rounded>
               Events
             </AppText>
-            <View
-              style={[
-                styles.sourcePill,
-                { backgroundColor: live ? theme.primarySoft : theme.surfaceSunken },
-              ]}>
+            <View style={styles.headerRight}>
               <View
-                style={[styles.dot, { backgroundColor: live ? theme.success : theme.textTertiary }]}
-              />
-              <AppText variant="caption" tone={live ? 'primary' : 'tertiary'}>
-                {live ? 'Live' : 'Demo data'}
-              </AppText>
+                style={[
+                  styles.sourcePill,
+                  { backgroundColor: live ? theme.primarySoft : theme.surfaceSunken },
+                ]}>
+                <View
+                  style={[styles.dot, { backgroundColor: live ? theme.success : theme.textTertiary }]}
+                />
+                <AppText variant="caption" tone={live ? 'primary' : 'tertiary'}>
+                  {live ? 'Live' : 'Demo data'}
+                </AppText>
+              </View>
+              <Pressable
+                onPress={() => router.push('/messages' as Href)}
+                accessibilityLabel="Messages"
+                style={[styles.iconBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <Ionicons name="chatbubble-ellipses-outline" size={18} color={theme.text} />
+              </Pressable>
             </View>
           </View>
           <AppText variant="subhead" tone="secondary">
@@ -125,6 +135,15 @@ const styles = StyleSheet.create({
   content: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
   header: { paddingHorizontal: Spacing.xl, gap: Spacing.sm },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  iconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   sourcePill: {
     flexDirection: 'row',
     alignItems: 'center',

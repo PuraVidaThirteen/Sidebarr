@@ -61,9 +61,17 @@ export default function Connections() {
 
   return (
     <Screen scroll>
-      <AppText variant="title1" rounded style={styles.title}>
-        Your network
-      </AppText>
+      <View style={styles.titleRow}>
+        <AppText variant="title1" rounded style={styles.flex}>
+          Your network
+        </AppText>
+        <Pressable
+          onPress={() => router.push('/messages' as Href)}
+          accessibilityLabel="Messages"
+          style={[styles.iconBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <Ionicons name="chatbubble-ellipses-outline" size={18} color={theme.text} />
+        </Pressable>
+      </View>
 
       <Card padded elevated style={styles.stats}>
         <Stat value={connected.length} label="Connections" />
@@ -153,6 +161,22 @@ export default function Connections() {
 
 const styles = StyleSheet.create({
   title: { marginTop: Spacing.sm, marginBottom: Spacing.lg },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    marginTop: Spacing.sm,
+    marginBottom: Spacing.lg,
+  },
+  flex: { flex: 1 },
+  iconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   stats: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   stat: { flex: 1, alignItems: 'center', gap: 2 },
   divider: { width: StyleSheet.hairlineWidth, height: 36 },

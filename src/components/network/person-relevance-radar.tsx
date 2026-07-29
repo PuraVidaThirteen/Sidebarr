@@ -34,13 +34,13 @@ export function PersonRelevanceRadar({ score, size = 220, color }: { score: Rele
   };
   const toStr = (pts: { x: number; y: number }[]) => pts.map((p) => `${p.x},${p.y}`).join(' ');
 
-  const gridLevels = [0.33, 0.66, 1];
+  const gridLevels = [0.25, 0.5, 0.75, 1];
   const dataPts = axes.map((ax, i) => point(i, Math.max(ax.value, 0) * R));
 
   return (
     <View style={styles.wrap}>
       <Svg width={size} height={size}>
-        {/* Grid rings */}
+        {/* Concentric polygon web */}
         {gridLevels.map((lvl) => (
           <Polygon
             key={lvl}
@@ -50,15 +50,30 @@ export function PersonRelevanceRadar({ score, size = 220, color }: { score: Rele
             fill="none"
           />
         ))}
+        {/* Scale up the top spoke (0 → 100%), like a classic radar */}
+        <SvgText x={cx - 5} y={cy + 3} fontSize={8} fill={theme.textTertiary} textAnchor="end">
+          0
+        </SvgText>
+        {gridLevels.map((lvl) => (
+          <SvgText
+            key={`scale-${lvl}`}
+            x={cx - 5}
+            y={cy - lvl * R + 3}
+            fontSize={8}
+            fill={theme.textTertiary}
+            textAnchor="end">
+            {Math.round(lvl * 100)}
+          </SvgText>
+        ))}
         {/* Spokes */}
         {axes.map((ax, i) => {
           const p = point(i, R);
           return <Line key={ax.key} x1={cx} y1={cy} x2={p.x} y2={p.y} stroke={theme.border} strokeWidth={1} />;
         })}
         {/* Data polygon (soon axes sit at center) */}
-        <Polygon points={toStr(dataPts)} fill={color} fillOpacity={0.22} stroke={color} strokeWidth={2} />
+        <Polygon points={toStr(dataPts)} fill={color} fillOpacity={0.28} stroke={color} strokeWidth={2.5} />
         {dataPts.map((p, i) =>
-          axes[i].status === 'live' ? <Circle key={i} cx={p.x} cy={p.y} r={3} fill={color} /> : null,
+          axes[i].status === 'live' ? <Circle key={i} cx={p.x} cy={p.y} r={3.5} fill={color} /> : null,
         )}
         {/* Axis labels */}
         {axes.map((ax, i) => {

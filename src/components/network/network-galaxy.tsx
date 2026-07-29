@@ -21,6 +21,8 @@ export function NetworkGalaxy({
   user,
   constellations,
   eventsByCluster,
+  inviteMode,
+  selectedCountFor,
   onSelect,
 }: {
   width: number;
@@ -28,6 +30,8 @@ export function NetworkGalaxy({
   user: User;
   constellations: Constellation[];
   eventsByCluster: Map<string, NetworkEvent[]>;
+  inviteMode?: boolean;
+  selectedCountFor?: (c: Constellation) => number;
   onSelect: (c: Constellation) => void;
 }) {
   const theme = useTheme();
@@ -100,9 +104,11 @@ export function NetworkGalaxy({
           index={i + 1}
           draggable
           cornerBadge={
-            eventsByCluster.has(c.id)
-              ? { icon: 'calendar', color: theme.warning, count: eventsByCluster.get(c.id)!.length }
-              : undefined
+            inviteMode && (selectedCountFor?.(c) ?? 0) > 0
+              ? { icon: 'checkmark', color: theme.primary, count: selectedCountFor!(c) }
+              : eventsByCluster.has(c.id)
+                ? { icon: 'calendar', color: theme.warning, count: eventsByCluster.get(c.id)!.length }
+                : undefined
           }
           onPress={() => onSelect(c)}
           accessibilityLabel={`${c.label}, ${c.memberIds.length} people${
