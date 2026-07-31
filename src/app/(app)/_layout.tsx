@@ -11,6 +11,7 @@ type TabIcon = { focused: keyof typeof Ionicons.glyphMap; unfocused: keyof typeo
 
 const ICONS = {
   'network-map': { focused: 'planet', unfocused: 'planet-outline' },
+  feed: { focused: 'newspaper', unfocused: 'newspaper-outline' },
   discover: { focused: 'compass', unfocused: 'compass-outline' },
   events: { focused: 'calendar', unfocused: 'calendar-outline' },
   connections: { focused: 'people', unfocused: 'people-outline' },
@@ -67,6 +68,7 @@ export default function AppLayout() {
         name="network-map"
         options={{ title: 'Network', tabBarIcon: (p) => <TabBarIcon name="network-map" {...p} /> }}
       />
+      <Tabs.Screen name="feed" options={{ title: 'Feed', tabBarIcon: (p) => <TabBarIcon name="feed" {...p} /> }} />
       <Tabs.Screen
         name="discover"
         options={{ title: 'Discover', tabBarIcon: (p) => <TabBarIcon name="discover" {...p} /> }}
@@ -79,10 +81,8 @@ export default function AppLayout() {
         name="connections"
         options={{ title: 'Relations', tabBarIcon: (p) => <TabBarIcon name="connections" {...p} /> }}
       />
-      <Tabs.Screen
-        name="profile"
-        options={{ title: 'Profile', tabBarIcon: (p) => <TabBarIcon name="profile" {...p} /> }}
-      />
+      {/* Reachable via the profile avatar in each screen's header, not a tab. */}
+      <Tabs.Screen name="profile" options={{ href: null }} />
     </Tabs>
       {/* Opaque status-bar safe area so scrolling content never shows behind
           the clock / wifi / battery. Sits above every tab screen. */}

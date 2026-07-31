@@ -125,6 +125,43 @@ export type GroupMessage = {
   mine: boolean;
 };
 
+/** A Reddit-style text post in the Feed. */
+export type FeedAuthor = { id: string; name: string; avatar?: string | null };
+
+export type FeedPost = {
+  id: string;
+  title: string;
+  body: string;
+  author: FeedAuthor;
+  createdAt: string;
+  upvotes: number;
+  comments: number;
+  /** Whether the viewer has upvoted. */
+  voted: boolean;
+  /** Whether the viewer authored it. */
+  mine: boolean;
+};
+
+export type FeedComment = {
+  id: string;
+  postId: string;
+  body: string;
+  author: FeedAuthor;
+  createdAt: string;
+  mine: boolean;
+};
+
+/** An in-app notification (e.g. someone commented on your post). */
+export type AppNotification = {
+  id: string;
+  type: 'feed_comment';
+  actor: FeedAuthor;
+  postId?: string | null;
+  preview: string;
+  read: boolean;
+  createdAt: string;
+};
+
 export type ConnectionStatus = 'connected' | 'pending' | 'incoming';
 
 export type Connection = {

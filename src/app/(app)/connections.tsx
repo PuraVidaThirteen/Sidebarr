@@ -4,11 +4,13 @@ import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ConnectionRow } from '@/components/connection-row';
+import { Avatar } from '@/components/ui/avatar';
 import { Card } from '@/components/ui/card';
 import { Screen } from '@/components/ui/screen';
 import { SectionHeader } from '@/components/ui/section-header';
 import { AppText } from '@/components/ui/text';
 import { Radius, Spacing } from '@/constants/theme';
+import { useAuth } from '@/context/auth';
 import { CONNECTIONS } from '@/data/mock';
 import type { Connection } from '@/data/types';
 import { useTheme } from '@/hooks/use-theme';
@@ -30,6 +32,7 @@ function Stat({ value, label }: { value: number; label: string }) {
 export default function Connections() {
   const theme = useTheme();
   const router = useRouter();
+  const { user } = useAuth();
   const [items, setItems] = useState<Connection[]>(CONNECTIONS);
 
   // Refetch every time the tab gains focus, so connections made on Discover
@@ -70,6 +73,9 @@ export default function Connections() {
           accessibilityLabel="Messages"
           style={[styles.iconBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <Ionicons name="chatbubble-ellipses-outline" size={18} color={theme.text} />
+        </Pressable>
+        <Pressable onPress={() => router.push('/(app)/profile' as Href)} accessibilityLabel="Your profile" hitSlop={6}>
+          <Avatar name={user?.name ?? 'You'} uri={user?.avatar} size={40} />
         </Pressable>
       </View>
 

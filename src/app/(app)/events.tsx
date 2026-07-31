@@ -5,11 +5,13 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EventCard } from '@/components/event-card';
+import { Avatar } from '@/components/ui/avatar';
 import { AppText } from '@/components/ui/text';
 import { Tag } from '@/components/ui/tag';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { EVENTS } from '@/data/mock';
 import type { EventSource, NetworkEvent } from '@/data/types';
+import { useAuth } from '@/context/auth';
 import { useTheme } from '@/hooks/use-theme';
 import { getEvents } from '@/services/data/events';
 import { isSupabaseConfigured } from '@/services/supabase/client';
@@ -25,6 +27,7 @@ const FILTERS: { key: Filter; label: string }[] = [
 export default function Events() {
   const theme = useTheme();
   const router = useRouter();
+  const { user } = useAuth();
   const insets = useSafeAreaInsets();
   const [filter, setFilter] = useState<Filter>('all');
   const [allEvents, setAllEvents] = useState<NetworkEvent[]>(EVENTS);
@@ -94,6 +97,9 @@ export default function Events() {
                 accessibilityLabel="Messages"
                 style={[styles.iconBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                 <Ionicons name="chatbubble-ellipses-outline" size={18} color={theme.text} />
+              </Pressable>
+              <Pressable onPress={() => router.push('/(app)/profile' as Href)} accessibilityLabel="Your profile" hitSlop={6}>
+                <Avatar name={user?.name ?? 'You'} uri={user?.avatar} size={40} />
               </Pressable>
             </View>
           </View>

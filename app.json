@@ -9,11 +9,13 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "io.networkapp.app",
+      "bundleIdentifier": "com.PuraVidaSoftware.Network",
+      "buildNumber": "1",
       "usesAppleSignIn": true,
       "icon": "./assets/expo.icon",
       "infoPlist": {
-        "CFBundleDisplayName": "Network"
+        "CFBundleDisplayName": "Network",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
