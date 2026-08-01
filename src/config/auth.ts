@@ -1,75 +1,33 @@
-import { Platform } from 'react-native';
-
 /**
- * OAuth configuration for Network.
+ * Which login methods are live.
  *
- * All values come from `EXPO_PUBLIC_*` env vars (see `.env.example`), which Expo
- * inlines into the client bundle at build time. Only *public* identifiers live
- * here — client IDs and the backend URL. Client **secrets** must never ship in
- * the app; GitHub/LinkedIn/email therefore exchange through the backend.
- *
- * Until a value is set, `providerConfigured()` returns false for that provider
- * and the auth layer falls back to the mock session, so the app stays runnable.
+ * Every social login goes through **Supabase Auth as the OAuth broker**, so no
+ * client secrets ever ship in the app — they're configured server-side in the
+ * Supabase dashboard (Authentication → Providers). Each provider stays off
+ * until you configure it there and flip its `EXPO_PUBLIC_AUTH_*` flag to `true`
+ * (see `.env.example`). Until then its button falls back to a guest session, so
+ * the app is always usable.
  */
-const env = process.env;
+const on = (v?: string) => v === 'true';
 
-export const authConfig = {
-  /** Base URL of the Network auth backend (token exchange, email OTP). */
-  backendUrl: env.EXPO_PUBLIC_AUTH_API_URL ?? '',
+export type SocialProvider = 'google' | 'github' | 'linkedin' | 'apple';
 
-  google: {
-    iosClientId: env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '',
-    androidClientId: env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID ?? '',
-    webClientId: env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? '',
-  },
-  github: {
-    clientId: env.EXPO_PUBLIC_GITHUB_CLIENT_ID ?? '',
-  },
-  linkedin: {
-    clientId: env.EXPO_PUBLIC_LINKEDIN_CLIENT_ID ?? '',
-  },
-} as const;
+const providers: Record<SocialProvider, boolean> = {
+  google: on(process.env.EXPO_PUBLIC_AUTH_GOOGLE),
+  github: on(process.env.EXPO_PUBLIC_AUTH_GITHUB),
+  linkedin: on(process.env.EXPO_PUBLIC_AUTH_LINKEDIN),
+  apple: on(process.env.EXPO_PUBLIC_AUTH_APPLE),
+};
 
-/**
- * Real "Sign in with LinkedIn" via Supabase's linkedin_oidc provider. Off by
- * default (guest fallback); enable once the provider is configured in Supabase
- * and you're running a dev build (see supabase/functions or README for setup).
- */
-export const linkedinOAuthEnabled = process.env.EXPO_PUBLIC_LINKEDIN_OAUTH === 'true';
+/** Real email one-time-code login (needs the Email provider on in Supabase). */
+export const emailOtpEnabled = on(process.env.EXPO_PUBLIC_AUTH_EMAIL);
 
-export type ConfigurableProvider = 'google' | 'github' | 'linkedin' | 'email';
-
-/** The Google client id relevant to the current platform. */
-export function googleClientId(): string {
-  const { iosClientId, androidClientId, webClientId } = authConfig.google;
-  const native = Platform.select({ ios: iosClientId, android: androidClientId, default: '' }) ?? '';
-  return native || webClientId;
+/** Whether a social provider is configured for the real OAuth flow. */
+export function socialEnabled(p: SocialProvider): boolean {
+  return providers[p];
 }
 
-/**
- * Whether a provider has enough config to attempt the real flow.
- * Apple isn't listed here — its availability is a runtime check on iOS
- * (`AppleAuthentication.isAvailableAsync`) rather than a config value.
- */
-export function providerConfigured(provider: ConfigurableProvider): boolean {
-  switch (provider) {
-    case 'google':
-      return !!googleClientId();
-    case 'github':
-      return !!authConfig.github.clientId && !!authConfig.backendUrl;
-    case 'linkedin':
-      return !!authConfig.linkedin.clientId && !!authConfig.backendUrl;
-    case 'email':
-      return !!authConfig.backendUrl;
-  }
-}
-
-/** True when nothing is configured yet — used to show a dev hint in the UI. */
+/** True once at least one real login method is configured. */
 export function anyProviderConfigured(): boolean {
-  return (
-    providerConfigured('google') ||
-    providerConfigured('github') ||
-    providerConfigured('linkedin') ||
-    providerConfigured('email')
-  );
+  return emailOtpEnabled || Object.values(providers).some(Boolean);
 }

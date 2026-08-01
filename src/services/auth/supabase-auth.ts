@@ -1,4 +1,5 @@
 import type { User as SupabaseUser } from '@supabase/supabase-js';
+import * as AppleAuthentication from 'expo-apple-authentication';
 import { makeRedirectUri } from 'expo-auth-session';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
@@ -42,7 +43,22 @@ export async function fetchProfile(userId: string, authUser?: SupabaseUser | nul
   if (!supabase) return null;
   const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
   if (error || !data) return null;
-  return rowToUser(data as ProfileRow, authUser);
+  let user = rowToUser(data as ProfileRow, authUser);
+
+  // Pull the basics (name, avatar, email) from the OAuth identity the first time
+  // we see them, so a social sign-in seeds a real profile automatically.
+  const meta = (authUser?.user_metadata ?? {}) as Record<string, string | undefined>;
+  const metaAvatar = meta.avatar_url || meta.picture;
+  const metaName = meta.full_name || meta.name;
+  const patch: Partial<User> = {};
+  if (!user.avatar && metaAvatar) patch.avatar = metaAvatar;
+  if ((!user.name || user.name === 'New member') && metaName) patch.name = metaName;
+  if (!user.email && authUser?.email) patch.email = authUser.email;
+  if (Object.keys(patch).length > 0) {
+    updateProfile(userId, patch).catch(() => {});
+    user = { ...user, ...patch };
+  }
+  return user;
 }
 
 /** The current signed-in Network user from the persisted Supabase session. */
@@ -158,34 +174,74 @@ export async function updateProfile(userId: string, patch: Partial<User>): Promi
   if (error) throw error;
 }
 
+// Supabase provider names + the scopes we request (to get email + basic profile).
+const PROVIDER_MAP = { google: 'google', github: 'github', linkedin: 'linkedin_oidc' } as const;
+const PROVIDER_SCOPES = {
+  google: 'openid email profile',
+  github: 'read:user user:email',
+  linkedin: 'openid profile email',
+} as const;
+
 /**
- * Real "Sign in with LinkedIn" via Supabase's `linkedin_oidc` provider (PKCE).
- * Opens the LinkedIn consent page in a browser, then exchanges the returned
- * code for a session. Requires the provider enabled in the Supabase dashboard
- * and a native/dev build (Expo Go can't register the custom redirect scheme).
+ * Real social sign-in via Supabase's OAuth broker (PKCE). Opens the provider's
+ * consent page, then exchanges the returned code for a session. The provider's
+ * client id/secret live in the Supabase dashboard — never in the app. Requires
+ * a native/dev build (Expo Go can't register the custom redirect scheme).
  * Resolves 'signed-in' on success or 'cancelled' if the user backs out.
  */
-export async function signInWithLinkedIn(): Promise<'signed-in' | 'cancelled'> {
+export async function signInWithOAuth(provider: 'google' | 'github' | 'linkedin'): Promise<'signed-in' | 'cancelled'> {
   if (!supabase) throw new Error('Supabase not configured');
   const redirectTo = makeRedirectUri({ scheme: 'network', path: 'auth-callback' });
 
   const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: 'linkedin_oidc',
-    options: { redirectTo, skipBrowserRedirect: true },
+    provider: PROVIDER_MAP[provider],
+    options: { redirectTo, skipBrowserRedirect: true, scopes: PROVIDER_SCOPES[provider] },
   });
   if (error) throw error;
-  if (!data?.url) throw new Error('LinkedIn sign-in did not return an authorization URL');
+  if (!data?.url) throw new Error(`${provider} sign-in did not return an authorization URL`);
 
   const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
   if (result.type !== 'success' || !result.url) return 'cancelled';
 
   const { queryParams } = Linking.parse(result.url);
   const code = typeof queryParams?.code === 'string' ? queryParams.code : undefined;
-  if (!code) throw new Error('No authorization code in the LinkedIn callback');
+  if (!code) throw new Error('No authorization code in the callback');
 
   const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
   if (exchangeError) throw exchangeError;
   return 'signed-in';
+}
+
+/**
+ * Native "Sign in with Apple" → Supabase. Uses the device's Apple flow and
+ * hands the identity token to Supabase (no web redirect). Apple only returns the
+ * name on the first authorization, so we persist it. Requires the Apple provider
+ * configured in Supabase and a dev/native build.
+ */
+export async function signInWithApple(): Promise<'signed-in' | 'cancelled'> {
+  if (!supabase) throw new Error('Supabase not configured');
+  try {
+    const credential = await AppleAuthentication.signInAsync({
+      requestedScopes: [
+        AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+        AppleAuthentication.AppleAuthenticationScope.EMAIL,
+      ],
+    });
+    if (!credential.identityToken) return 'cancelled';
+
+    const { error } = await supabase.auth.signInWithIdToken({ provider: 'apple', token: credential.identityToken });
+    if (error) throw error;
+
+    const name = [credential.fullName?.givenName, credential.fullName?.familyName].filter(Boolean).join(' ');
+    if (name) {
+      const u = await currentUser();
+      if (u) await updateProfile(u.id, { name }).catch(() => {});
+    }
+    return 'signed-in';
+  } catch (e) {
+    if ((e as { code?: string }).code === 'ERR_REQUEST_CANCELED') return 'cancelled';
+    throw e;
+  }
 }
 
 export async function signOutSupabase(): Promise<void> {

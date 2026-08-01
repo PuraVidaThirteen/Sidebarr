@@ -1,6 +1,4 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { makeRedirectUri, useAuthRequest } from 'expo-auth-session';
-import * as Google from 'expo-auth-session/providers/google';
 import * as WebBrowser from 'expo-web-browser';
 import {
   createContext,
@@ -13,32 +11,26 @@ import {
   useState,
 } from 'react';
 
-import { authConfig, linkedinOAuthEnabled, providerConfigured } from '@/config/auth';
+import { emailOtpEnabled, socialEnabled } from '@/config/auth';
 import type { AuthProviderId, User } from '@/data/types';
-import { exchangeCode } from '@/services/auth/backend';
-import { githubDiscovery, linkedinDiscovery } from '@/services/auth/discovery';
-import { fetchGoogleProfile } from '@/services/auth/google';
 import { mockSignIn } from '@/services/auth/mock';
 import {
   currentUser as currentSupabaseUser,
   onAuthChange,
   sendEmailCode as sendEmailCodeSvc,
   signInAnonymously as signInAnonymouslySvc,
-  signInWithLinkedIn as signInWithLinkedInSvc,
+  signInWithApple as signInWithAppleSvc,
+  signInWithOAuth as signInWithOAuthSvc,
   signOutSupabase,
   updateProfile,
   verifyEmailCode as verifyEmailCodeSvc,
 } from '@/services/auth/supabase-auth';
-import { AuthCancelled, userFromProfile } from '@/services/auth/types';
+import { AuthCancelled } from '@/services/auth/types';
 import { isSupabaseConfigured } from '@/services/supabase/client';
 
 WebBrowser.maybeCompleteAuthSession();
 
 const STORAGE_KEY = 'network.session.v1';
-const redirectUri = makeRedirectUri({ scheme: 'network', path: 'oauthredirect' });
-// Real email OTP needs custom SMTP; until that's set up we use anonymous
-// (guest) sessions instead. Flip this env on once SMTP + a token template exist.
-const emailOtpEnabled = process.env.EXPO_PUBLIC_EMAIL_OTP === 'true';
 
 type SessionSource = 'live' | 'mock' | null;
 
@@ -68,20 +60,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [initializing, setInitializing] = useState(true);
   const [pending, setPending] = useState<AuthProviderId | null>(null);
   const source = useRef<SessionSource>(null);
-
-  const [, , googlePrompt] = Google.useAuthRequest({
-    iosClientId: authConfig.google.iosClientId || 'unconfigured',
-    androidClientId: authConfig.google.androidClientId || 'unconfigured',
-    webClientId: authConfig.google.webClientId || 'unconfigured',
-  });
-  const [githubRequest, , githubPrompt] = useAuthRequest(
-    { clientId: authConfig.github.clientId || 'unconfigured', scopes: ['read:user', 'user:email'], redirectUri, usePKCE: false },
-    githubDiscovery,
-  );
-  const [linkedinRequest, , linkedinPrompt] = useAuthRequest(
-    { clientId: authConfig.linkedin.clientId || 'unconfigured', scopes: ['openid', 'profile', 'email'], redirectUri, usePKCE: false },
-    linkedinDiscovery,
-  );
 
   // Restore session: mock (AsyncStorage) first, then a real Supabase session
   // takes precedence if one exists.
@@ -137,9 +115,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (provider: Exclude<AuthProviderId, 'email'>) => {
       setPending(provider);
       try {
-        // Real "Sign in with LinkedIn" (Supabase linkedin_oidc), when enabled.
-        if (provider === 'linkedin' && linkedinOAuthEnabled && isSupabaseConfigured) {
-          const outcome = await signInWithLinkedInSvc();
+        // No backend configured → demo mock session so the app still works.
+        if (!isSupabaseConfigured) return persistMock(await mockSignIn(provider));
+
+        // Provider configured for real OAuth → go through Supabase (secrets stay
+        // server-side). Apple uses the native flow; the rest use the web broker.
+        if (socialEnabled(provider)) {
+          const outcome = provider === 'apple' ? await signInWithAppleSvc() : await signInWithOAuthSvc(provider);
           if (outcome === 'signed-in') {
             const live = await currentSupabaseUser();
             if (live) setLive(live);
@@ -147,31 +129,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
 
-        // A real OAuth provider is only used if it's actually configured. Apple
-        // is never "configured" here (needs a dev build), so it falls through.
-        const configured = provider !== 'apple' && providerConfigured(provider);
-        if (!configured) {
-          // Supabase present → real guest session; otherwise the demo mock.
-          if (isSupabaseConfigured) return setLive(await signInAnonymouslySvc());
-          return persistMock(await mockSignIn(provider));
-        }
-        if (provider === 'google') {
-          const result = await googlePrompt();
-          if (result?.type === 'cancel' || result?.type === 'dismiss') return;
-          if (result?.type !== 'success') throw new Error('Google sign-in failed');
-          const accessToken = result.authentication?.accessToken ?? result.params?.access_token;
-          if (!accessToken) throw new Error('Google returned no access token');
-          return persistMock(userFromProfile(await fetchGoogleProfile(accessToken)));
-        }
-        // github | linkedin
-        const prompt = provider === 'github' ? githubPrompt : linkedinPrompt;
-        const request = provider === 'github' ? githubRequest : linkedinRequest;
-        const result = await prompt();
-        if (result?.type === 'cancel' || result?.type === 'dismiss') return;
-        if (result?.type !== 'success' || !result.params.code) throw new Error(`${provider} sign-in failed`);
-        return persistMock(
-          await exchangeCode({ provider, code: result.params.code, redirectUri, codeVerifier: request?.codeVerifier }),
-        );
+        // Not configured yet → a real guest session so the app stays usable.
+        return setLive(await signInAnonymouslySvc());
       } catch (e) {
         if (e instanceof AuthCancelled) return;
         throw e;
@@ -179,7 +138,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setPending(null);
       }
     },
-    [persistMock, setLive, googlePrompt, githubPrompt, linkedinPrompt, githubRequest, linkedinRequest],
+    [persistMock, setLive],
   );
 
   const signInWithEmail = useCallback(
