@@ -46,7 +46,7 @@ export type Person = {
   openTo: string[];
 };
 
-export type EventSource = 'luma' | 'eventbrite' | 'network';
+export type EventSource = 'luma' | 'eventbrite' | 'network' | 'discovery';
 export type EventFormat = 'In person' | 'Virtual' | 'Hybrid';
 
 export type NetworkEvent = {
@@ -65,6 +65,8 @@ export type NetworkEvent = {
   attendeeAvatars: string[];
   tags: string[];
   goingFriends: number;
+  /** External register / details link (discovery + Luma/Eventbrite events). */
+  url?: string;
 };
 
 /**

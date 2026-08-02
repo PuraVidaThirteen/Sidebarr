@@ -17,6 +17,7 @@ const SOURCE_META: Record<EventSource, { label: string; color: string }> = {
   luma: { label: 'Luma', color: '#F5522F' },
   eventbrite: { label: 'Eventbrite', color: '#F05537' },
   network: { label: 'Network', color: Brand.iris500 },
+  discovery: { label: 'Discover', color: Brand.mint500 },
 };
 
 export function SourceBadge({ source }: { source: EventSource }) {

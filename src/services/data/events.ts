@@ -3,7 +3,7 @@ import type { EventFormat, EventSource, NetworkEvent } from '@/data/types';
 import { supabase } from '@/services/supabase/client';
 
 const EVENT_SELECT =
-  'id, source, title, host, cover_url, starts_at, venue, city, format, price, tags, event_attendees(profiles(avatar_url))';
+  'id, source, title, host, cover_url, starts_at, venue, city, format, price, tags, url, event_attendees(profiles(avatar_url))';
 
 type EventRow = {
   id: string;
@@ -17,6 +17,7 @@ type EventRow = {
   format: EventFormat;
   price: string | null;
   tags: string[] | null;
+  url: string | null;
   event_attendees: { profiles: { avatar_url: string | null } | null }[] | null;
 };
 
@@ -37,6 +38,7 @@ function rowToEvent(row: EventRow): NetworkEvent {
     attendeeCount: attendees.length,
     attendeeAvatars: avatars.slice(0, 4),
     tags: row.tags ?? [],
+    url: row.url ?? undefined,
     goingFriends: 0, // derived from the viewer's graph — wired with real auth
   };
 }

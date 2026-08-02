@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AvatarStack } from '@/components/avatar-stack';
@@ -160,15 +160,25 @@ export default function EventDetail() {
           <AppText variant="caption" tone="tertiary">
             {event.price}
           </AppText>
-          <AppText variant="headline">{rsvped ? "You're going" : 'Reserve your spot'}</AppText>
+          <AppText variant="headline">
+            {event.url ? 'Register on the event page' : rsvped ? "You're going" : 'Reserve your spot'}
+          </AppText>
         </View>
         <View style={styles.rsvpBtn}>
-          <Button
-            label={rsvped ? 'Going' : 'RSVP'}
-            icon={rsvped ? 'checkmark' : 'add'}
-            variant={rsvped ? 'secondary' : 'primary'}
-            onPress={() => setRsvped((v) => !v)}
-          />
+          {event.url ? (
+            <Button
+              label="View event"
+              icon="open-outline"
+              onPress={() => Linking.openURL(event.url!).catch(() => {})}
+            />
+          ) : (
+            <Button
+              label={rsvped ? 'Going' : 'RSVP'}
+              icon={rsvped ? 'checkmark' : 'add'}
+              variant={rsvped ? 'secondary' : 'primary'}
+              onPress={() => setRsvped((v) => !v)}
+            />
+          )}
         </View>
       </View>
     </View>

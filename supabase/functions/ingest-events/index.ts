@@ -21,7 +21,7 @@ const cors = {
 // Shape of a row in the `events` table (see db/schema.sql). `source_id` is used
 // with `title` etc.; the upsert conflict target is (source, source_id).
 type EventRow = {
-  source: 'luma' | 'eventbrite' | 'network';
+  source: 'luma' | 'eventbrite' | 'network' | 'discovery';
   source_id: string;
   title: string;
   host: string;
@@ -32,6 +32,7 @@ type EventRow = {
   format: 'In person' | 'Virtual' | 'Hybrid';
   price: string;
   tags: string[];
+  url: string | null; // external register/details link
 };
 
 // ---------------------------------------------------------------------------
@@ -81,6 +82,7 @@ async function fetchEventbrite(): Promise<EventRow[]> {
         format: e?.online_event ? 'Virtual' : 'In person',
         price: isFree ? 'Free' : 'See tickets',
         tags: [],
+        url: e?.url ?? null,
       };
     });
 }
@@ -127,15 +129,67 @@ async function fetchLuma(): Promise<EventRow[]> {
         format: hasVenue ? 'In person' : 'Virtual',
         price: 'Free',
         tags: [],
+        url: e?.url ? `https://lu.ma/${e.url}` : null,
       };
     });
+}
+
+// ---------------------------------------------------------------------------
+// Broad discovery via Real-Time Events Search (RapidAPI)
+// ---------------------------------------------------------------------------
+// Aggregates Google's event results (Eventbrite, Meetup, local sites…), so it
+// returns events across the web — not just ones you own. Set EVENTS_API_KEY to
+// your RapidAPI key for "Real-Time Events Search". Optional tuning:
+//   EVENTS_CITIES  comma list of cities (default: a few major metros)
+//   EVENTS_QUERY   keywords (default: "networking")
+// Get the key: https://rapidapi.com/OpenWeb-Ninja/api/real-time-events-search
+async function fetchDiscovery(): Promise<EventRow[]> {
+  const key = Deno.env.get('EVENTS_API_KEY');
+  if (!key) return [];
+  const host = 'real-time-events-search.p.rapidapi.com';
+  const cities = (Deno.env.get('EVENTS_CITIES') ?? 'San Francisco,New York,Austin,London')
+    .split(',')
+    .map((c) => c.trim())
+    .filter(Boolean);
+  const keywords = Deno.env.get('EVENTS_QUERY') ?? 'networking';
+
+  const out: EventRow[] = [];
+  for (const city of cities) {
+    const query = `${keywords} events in ${city}`;
+    const url = `https://${host}/search-events?query=${encodeURIComponent(query)}&date=month&is_virtual=false&start=0`;
+    const res = await fetch(url, { headers: { 'X-RapidAPI-Key': key, 'X-RapidAPI-Host': host } });
+    if (!res.ok) throw new Error(`discovery ${res.status}: ${await res.text()}`);
+    const data = await res.json();
+    const items: any[] = data?.data ?? [];
+    for (const e of items) {
+      const id = e?.event_id ?? e?.link;
+      const start = e?.start_time_utc ?? e?.start_time;
+      if (!id || !start) continue;
+      const venue = e?.venue ?? {};
+      out.push({
+        source: 'discovery',
+        source_id: String(id),
+        title: e?.name ?? 'Untitled event',
+        host: venue?.name ?? e?.publisher ?? '',
+        cover_url: e?.thumbnail ?? null,
+        starts_at: new Date(start).toISOString(),
+        venue: venue?.name ?? null,
+        city: venue?.city ?? city,
+        format: e?.is_virtual ? 'Virtual' : 'In person',
+        price: 'See details',
+        tags: [keywords],
+        url: e?.link ?? null,
+      });
+    }
+  }
+  return out;
 }
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
 
   const errors: string[] = [];
-  const ingested: Record<string, number | null> = { luma: null, eventbrite: null };
+  const ingested: Record<string, number | null> = { luma: null, eventbrite: null, discovery: null };
 
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL');
@@ -181,6 +235,16 @@ Deno.serve(async (req: Request) => {
       }
     } catch (e) {
       errors.push(`luma: ${e instanceof Error ? e.message : 'unknown'}`);
+    }
+
+    try {
+      if (!Deno.env.get('EVENTS_API_KEY')) {
+        errors.push('discovery: skipped (EVENTS_API_KEY not set)');
+      } else {
+        ingested.discovery = await upsert(await fetchDiscovery());
+      }
+    } catch (e) {
+      errors.push(`discovery: ${e instanceof Error ? e.message : 'unknown'}`);
     }
 
     return new Response(JSON.stringify({ ingested, errors }), {
