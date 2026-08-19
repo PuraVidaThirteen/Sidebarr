@@ -184,6 +184,12 @@ export default function Profile() {
             <Row icon="create-outline" label="Edit profile" onPress={editProfile} />
             <View style={[styles.rowDivider, { backgroundColor: theme.border }]} />
             <Row
+              icon="options-outline"
+              label="Feed algorithms"
+              onPress={() => router.push('/algorithms' as Href)}
+            />
+            <View style={[styles.rowDivider, { backgroundColor: theme.border }]} />
+            <Row
               icon="notifications-outline"
               label="Notifications"
               onPress={() => router.push('/settings-notifications' as Href)}
