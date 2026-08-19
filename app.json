@@ -53,7 +53,8 @@
             "imageWidth": 84
           }
         }
-      ]
+      ],
+      "expo-image"
     ],
     "experiments": {
       "typedRoutes": true,

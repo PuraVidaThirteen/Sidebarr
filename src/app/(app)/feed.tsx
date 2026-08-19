@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/ui/avatar';
@@ -10,7 +10,11 @@ import { MaxContentWidth, Radius, Spacing, Type } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import type { FeedPost } from '@/data/types';
 import { useTheme } from '@/hooks/use-theme';
+import { buildRankContext, DEFAULT_ALGORITHM, rankFeed } from '@/services/algorithm/engine';
+import type { FeedAlgorithm } from '@/services/algorithm/types';
+import { BUILT_IN_ALGORITHMS, getActiveAlgorithmId, getAlgorithms, setActiveAlgorithmId } from '@/services/data/algorithms';
 import { getFeed, toggleVote, unreadNotificationCount } from '@/services/data/feed';
+import { getNetworkPeople, type NetworkMember } from '@/services/data/network';
 import { timeAgo } from '@/utils/format';
 
 export default function Feed() {
@@ -24,10 +28,19 @@ export default function Feed() {
   const [search, setSearch] = useState('');
   const [unread, setUnread] = useState(0);
 
+  // "Define your algorithm": the viewer's network powers graph signals, and the
+  // active algorithm re-ranks the feed entirely client-side (no server cost).
+  const [members, setMembers] = useState<NetworkMember[]>([]);
+  const [algorithms, setAlgorithms] = useState<FeedAlgorithm[]>(BUILT_IN_ALGORITHMS);
+  const [activeId, setActiveId] = useState(DEFAULT_ALGORITHM.id);
+
+  const [rankSalt, setRankSalt] = useState(() => Date.now());
+
   const load = useCallback(async (q: string) => {
     try {
       const data = await getFeed(q);
       setPosts(data);
+      setRankSalt(Date.now());
     } catch {
       // keep prior
     } finally {
@@ -35,11 +48,15 @@ export default function Feed() {
     }
   }, []);
 
-  // Refetch feed + unread badge whenever the tab regains focus.
+  // Refetch feed + unread badge + algorithms whenever the tab regains focus (so
+  // an algorithm created/edited on the builder screen shows up immediately).
   useFocusEffect(
     useCallback(() => {
       load(search);
       unreadNotificationCount().then(setUnread).catch(() => {});
+      getNetworkPeople().then(setMembers).catch(() => {});
+      getAlgorithms().then(setAlgorithms).catch(() => {});
+      getActiveAlgorithmId().then(setActiveId).catch(() => {});
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [load]),
   );
@@ -49,6 +66,25 @@ export default function Feed() {
     const t = setTimeout(() => load(search), 250);
     return () => clearTimeout(t);
   }, [search, load]);
+
+  const activeAlgo = useMemo(
+    () => algorithms.find((a) => a.id === activeId) ?? DEFAULT_ALGORITHM,
+    [algorithms, activeId],
+  );
+
+  // Rank the raw (recency-ordered) feed through the active algorithm. Recomputes
+  // only when the feed, network, or chosen algorithm changes.
+  const ranked = useMemo(() => {
+    const network = members.map((m) => m.person);
+    const connectedIds = new Set(members.filter((m) => m.tie === 'connected').map((m) => m.person.id));
+    const ctx = buildRankContext(user, network, connectedIds, Date.now(), rankSalt);
+    return rankFeed(posts, activeAlgo, ctx);
+  }, [posts, members, activeAlgo, user, rankSalt]);
+
+  const selectAlgorithm = (id: string) => {
+    setActiveId(id);
+    setActiveAlgorithmId(id).catch(() => {});
+  };
 
   const vote = (p: FeedPost) => {
     setPosts((prev) =>
@@ -60,7 +96,7 @@ export default function Feed() {
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
       <FlatList
-        data={posts}
+        data={ranked}
         keyExtractor={(p) => p.id}
         style={{ backgroundColor: theme.background }}
         contentContainerStyle={[styles.content, { paddingTop: insets.top + Spacing.sm, paddingBottom: Spacing.huge * 2 }]}
@@ -107,6 +143,45 @@ export default function Feed() {
                 </Pressable>
               ) : null}
             </View>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.algoRow}
+              keyboardShouldPersistTaps="handled">
+              {algorithms.map((algo) => {
+                const active = algo.id === activeId;
+                return (
+                  <Pressable
+                    key={algo.id}
+                    onPress={() => selectAlgorithm(algo.id)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    style={[
+                      styles.algoChip,
+                      { backgroundColor: active ? theme.primary : theme.surfaceSunken, borderColor: active ? theme.primary : theme.border },
+                    ]}>
+                    <Ionicons
+                      name={(algo.icon as keyof typeof Ionicons.glyphMap) ?? 'options-outline'}
+                      size={15}
+                      color={active ? theme.onPrimary : theme.textSecondary}
+                    />
+                    <AppText variant="footnote" color={active ? theme.onPrimary : theme.textSecondary} style={styles.algoChipLabel}>
+                      {algo.name}
+                    </AppText>
+                  </Pressable>
+                );
+              })}
+              <Pressable
+                onPress={() => router.push('/algorithms' as Href)}
+                accessibilityLabel="Manage algorithms"
+                style={[styles.algoChip, styles.algoManage, { borderColor: theme.border }]}>
+                <Ionicons name="options-outline" size={15} color={theme.primary} />
+                <AppText variant="footnote" color={theme.primary} style={styles.algoChipLabel}>
+                  Customize
+                </AppText>
+              </Pressable>
+            </ScrollView>
           </View>
         }
         renderItem={({ item }) => (
@@ -212,6 +287,18 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
   },
   searchInput: { flex: 1, fontSize: Type.callout.fontSize, fontWeight: '500', padding: 0 },
+  algoRow: { gap: Spacing.sm, paddingVertical: 2, paddingRight: Spacing.xl },
+  algoChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 34,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  algoManage: { backgroundColor: 'transparent' },
+  algoChipLabel: { fontWeight: '700' },
   card: {
     flexDirection: 'row',
     gap: Spacing.md,

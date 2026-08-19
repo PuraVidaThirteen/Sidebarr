@@ -67,6 +67,29 @@ if (url && key && problems.length === 0) {
       bad(`${table}: could not connect — ${e.message} (URL wrong or no network?)`);
     }
   }
+
+  // Schema-only tables: existence check. These are RLS-scoped to the signed-in
+  // user, so the anon key correctly sees zero rows — an empty 200 means the
+  // table exists and RLS is on (all good). A 404 means the migration is unapplied.
+  console.log('\n4. Feature tables (schema presence)');
+  const schemaTables = [{ table: 'feed_algorithms', apply: 'db/feed-algorithms.sql' }];
+  for (const { table, apply } of schemaTables) {
+    try {
+      const res = await fetch(`${url}/rest/v1/${table}?select=id&limit=1`, { headers });
+      if (res.status === 200) {
+        ok(`${table}: table exists (RLS-scoped; run while signed in to see your rows)`);
+      } else if (res.status === 404) {
+        bad(`${table}: not found — run ${apply} in the Supabase SQL editor`);
+      } else if (res.status === 401 || res.status === 403) {
+        bad(`${table}: ${res.status} — table exists but RLS blocks the anon role`);
+      } else {
+        const body = await res.json().catch(() => null);
+        bad(`${table}: HTTP ${res.status} ${JSON.stringify(body)?.slice(0, 120)} — likely run ${apply}`);
+      }
+    } catch (e) {
+      bad(`${table}: could not connect — ${e.message}`);
+    }
+  }
 }
 
 console.log(`\n${problems.length ? `❌ ${problems.length} problem(s) found — see above.` : '✅ Supabase looks good.'}\n`);
