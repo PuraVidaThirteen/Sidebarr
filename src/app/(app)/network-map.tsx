@@ -9,7 +9,7 @@ import { EventPickerSheet } from '@/components/network/event-picker-sheet';
 import { GroupInviteModal } from '@/components/network/group-invite-modal';
 import { NetworkBreadcrumb } from '@/components/network/network-breadcrumb';
 import { NetworkGalaxy } from '@/components/network/network-galaxy';
-import { NetworkOrbit, type OrbitMember } from '@/components/network/network-orbit';
+import { NetworkOrbit, EVENT_ORBIT_TOP_N, type OrbitMember } from '@/components/network/network-orbit';
 import { PersonRelevanceRadar } from '@/components/network/person-relevance-radar';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -24,6 +24,7 @@ import { createGroupThread } from '@/services/data/groups';
 import { getConversations } from '@/services/data/messages';
 import { getNetworkPeople, type NetworkMember, type NetworkTie } from '@/services/data/network';
 import { buildConstellations, KIND_COLOR } from '@/services/matching/clustering';
+import { eventFitsViewer, eventsForConstellation, inferFocusTags, sharesFocus } from '@/services/matching/event-focus';
 import { relevanceScore } from '@/services/matching/relevance';
 
 type Level = 'galaxy' | 'orbit' | 'person';
@@ -53,6 +54,7 @@ export default function NetworkMap() {
   const [inviteMode, setInviteMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [eventPickerOpen, setEventPickerOpen] = useState(false);
+  const [eventOverflowOpen, setEventOverflowOpen] = useState(false);
   const [inviteEvent, setInviteEvent] = useState<NetworkEvent | null>(null);
 
   // Recompute the map from fresh data whenever the tab regains focus. Drill
@@ -90,21 +92,18 @@ export default function NetworkMap() {
   );
   const constellations = useMemo(() => (user ? buildConstellations(user, people) : []), [user, people]);
 
-  // Which upcoming events are relevant to each constellation — matched on the
-  // cluster's shared attribute (tag overlap, or city for location clusters).
+  // Events land on a constellation only when they match the viewer's city
+  // (or are virtual) and at least one selected focus area — not every Luma
+  // row that happens to share a city name.
   const eventsByCluster = useMemo(() => {
     const map = new Map<string, NetworkEvent[]>();
+    if (!user) return map;
     for (const c of constellations) {
-      const label = c.label.toLowerCase();
-      const matches = events.filter((e) =>
-        c.kind === 'location'
-          ? e.city.toLowerCase() === label || e.tags.some((t) => t.toLowerCase() === label)
-          : e.tags.some((t) => t.toLowerCase() === label),
-      );
+      const matches = eventsForConstellation(events, c, user);
       if (matches.length) map.set(c.id, matches);
     }
     return map;
-  }, [constellations, events]);
+  }, [constellations, events, user]);
 
   const members: OrbitMember[] = useMemo(() => {
     if (!cluster) return [];
@@ -122,14 +121,13 @@ export default function NetworkMap() {
   );
 
   const personEvents = useMemo(() => {
-    if (!person) return [];
-    const tags = new Set(person.interests.map((t) => t.toLowerCase()));
-    if (cluster) tags.add(cluster.label.toLowerCase());
+    if (!person || !user) return [];
+    const focus = [...person.interests, cluster?.label ?? ''].filter(Boolean);
     return events
-      .filter((e) => e.tags.some((t) => tags.has(t.toLowerCase())))
+      .filter((e) => eventFitsViewer(e, user) && sharesFocus(inferFocusTags(e), focus))
       .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
       .slice(0, 2);
-  }, [person, cluster, events]);
+  }, [person, cluster, events, user]);
 
   if (!user) return null;
 
@@ -332,6 +330,7 @@ export default function NetworkMap() {
               onSelectPerson={selectPerson}
               onSelectEvent={(e) => router.push(`/event/${e.id}` as Href)}
               onOverflow={() => setOverflowOpen(true)}
+              onEventOverflow={() => setEventOverflowOpen(true)}
             />
           </View>
         )
@@ -431,6 +430,17 @@ export default function NetworkMap() {
         onPick={(e) => {
           setEventPickerOpen(false);
           setInviteEvent(e);
+        }}
+      />
+      <EventPickerSheet
+        visible={eventOverflowOpen}
+        title={cluster ? `More in ${cluster.label}` : 'More events'}
+        emptyLabel="No more events in this constellation."
+        events={cluster ? (eventsByCluster.get(cluster.id) ?? []).slice(EVENT_ORBIT_TOP_N) : []}
+        onClose={() => setEventOverflowOpen(false)}
+        onPick={(e) => {
+          setEventOverflowOpen(false);
+          router.push(`/event/${e.id}` as Href);
         }}
       />
       <GroupInviteModal

@@ -14,6 +14,7 @@ import type { EventSource, NetworkEvent } from '@/data/types';
 import { useAuth } from '@/context/auth';
 import { useTheme } from '@/hooks/use-theme';
 import { getEvents } from '@/services/data/events';
+import { eventFitsViewer } from '@/services/matching/event-focus';
 import { isSupabaseConfigured } from '@/services/supabase/client';
 import { visibleEvents } from '@/utils/format';
 
@@ -57,8 +58,9 @@ export default function Events() {
 
   const events = useMemo(() => {
     const visible = visibleEvents(allEvents);
-    return filter === 'all' ? visible : visible.filter((e) => e.source === filter);
-  }, [filter, allEvents]);
+    const focused = user ? visible.filter((e) => eventFitsViewer(e, user)) : visible;
+    return filter === 'all' ? focused : focused.filter((e) => e.source === filter);
+  }, [filter, allEvents, user]);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
@@ -107,7 +109,7 @@ export default function Events() {
             </View>
           </View>
           <AppText variant="subhead" tone="secondary">
-            Create one, paste a Luma or Eventbrite link, or browse what&apos;s nearby.
+            Nearby events that match your city and focus areas. Create one, or paste a Luma / Eventbrite link.
           </AppText>
 
           <FlatList
@@ -131,7 +133,7 @@ export default function Events() {
           <View style={styles.empty}>
             <Ionicons name="calendar-outline" size={52} color={theme.textTertiary} />
             <AppText variant="subhead" tone="secondary" center style={styles.emptyText}>
-              Nothing here yet. Create an event or paste a Luma / Eventbrite link.
+              Nothing matching your city and focus yet. Create an event or paste a Luma / Eventbrite link.
             </AppText>
           </View>
         )

@@ -1,5 +1,6 @@
 import { EVENTS, eventById } from '@/data/mock';
 import type { EventCalendar, EventFormat, EventSource, NetworkEvent } from '@/data/types';
+import { inferFocusTags } from '@/services/matching/event-focus';
 import { supabase } from '@/services/supabase/client';
 import { EVENT_GRACE_MS, visibleEvents } from '@/utils/format';
 
@@ -130,6 +131,7 @@ export type CreateEventInput = {
 
 /** Native Network event. Mock-fallback when Supabase is not configured. */
 export async function createEvent(input: CreateEventInput, authorName?: string): Promise<NetworkEvent> {
+  const tags = [...new Set(['Network', ...inferFocusTags({ title: input.title, host: input.host, tags: [] })])];
   const event: NetworkEvent = {
     id: `local-${Date.now()}`,
     title: input.title.trim(),
@@ -143,7 +145,7 @@ export async function createEvent(input: CreateEventInput, authorName?: string):
     price: input.price.trim() || 'Free',
     attendeeCount: 1,
     attendeeAvatars: [],
-    tags: ['Network'],
+    tags,
     goingFriends: 0,
     url: input.url?.trim() || undefined,
   };
@@ -169,7 +171,7 @@ export async function createEvent(input: CreateEventInput, authorName?: string):
       city: event.city || null,
       format: event.format,
       price: event.price,
-      tags: ['Network'],
+      tags,
       url: event.url ?? null,
       created_by: me,
     })
