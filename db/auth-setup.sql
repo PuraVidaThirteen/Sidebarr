@@ -68,6 +68,12 @@ drop policy if exists "auth update own profile" on profiles;
 create policy "auth update own profile" on profiles
   for update to authenticated using (id = auth.uid());
 
+-- Create the profile row if the signup trigger didn't (needed before posting,
+-- since feed_posts.author_id references profiles.id).
+drop policy if exists "insert own profile" on profiles;
+create policy "insert own profile" on profiles
+  for insert to authenticated with check (id = auth.uid());
+
 -- ---------------------------------------------------------------------------
 -- 3. Authenticated write policies (Connect / RSVP persist)
 -- ---------------------------------------------------------------------------

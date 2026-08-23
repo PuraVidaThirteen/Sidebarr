@@ -13,18 +13,21 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ReactionBar } from '@/components/reaction-bar';
 import { Avatar } from '@/components/ui/avatar';
 import { AppText } from '@/components/ui/text';
 import { Radius, Spacing, Type } from '@/constants/theme';
+import type { ReactionKey } from '@/data/reactions';
 import type { FeedComment, FeedPost } from '@/data/types';
 import { useTheme } from '@/hooks/use-theme';
-import { addComment, getPost, toggleVote } from '@/services/data/feed';
+import { addComment, applyReactionToggle, getPost, toggleReaction } from '@/services/data/feed';
 import { pluralize, timeAgo } from '@/utils/format';
 
 export default function PostDetail() {
   const theme = useTheme();
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const raw = useLocalSearchParams<{ id: string | string[] }>().id;
+  const id = Array.isArray(raw) ? raw[0] : raw;
 
   const [post, setPost] = useState<FeedPost | null>(null);
   const [comments, setComments] = useState<FeedComment[]>([]);
@@ -32,12 +35,19 @@ export default function PostDetail() {
   const [draft, setDraft] = useState('');
 
   useEffect(() => {
+    if (!id) {
+      setLoading(false);
+      return;
+    }
     let active = true;
+    setLoading(true);
     getPost(id)
       .then((r) => {
-        if (!active || !r) return;
-        setPost(r.post);
-        setComments(r.comments);
+        if (!active) return;
+        if (r) {
+          setPost(r.post);
+          setComments(r.comments);
+        }
       })
       .catch(() => {})
       .finally(() => active && setLoading(false));
@@ -46,10 +56,13 @@ export default function PostDetail() {
     };
   }, [id]);
 
-  const vote = () => {
+  const react = (key: ReactionKey) => {
     if (!post) return;
-    setPost({ ...post, voted: !post.voted, upvotes: post.upvotes + (post.voted ? -1 : 1) });
-    toggleVote(post.id, post.voted).catch(() => {});
+    const on = post.myReactions.includes(key);
+    setPost(applyReactionToggle(post, key));
+    toggleReaction(post.id, key, on).catch(() => {
+      setPost((p) => (p ? applyReactionToggle(p, key) : p));
+    });
   };
 
   const send = async () => {
@@ -111,16 +124,6 @@ export default function PostDetail() {
           ListHeaderComponent={
             <View>
               <View style={styles.postRow}>
-                <Pressable
-                  onPress={vote}
-                  hitSlop={8}
-                  accessibilityLabel={post.voted ? 'Remove upvote' : 'Upvote'}
-                  style={[styles.voteCol, { backgroundColor: post.voted ? theme.primarySoft : theme.surfaceSunken }]}>
-                  <Ionicons name="arrow-up" size={20} color={post.voted ? theme.primary : theme.textSecondary} />
-                  <AppText variant="footnote" color={post.voted ? theme.primary : theme.textSecondary} style={styles.voteCount}>
-                    {post.upvotes}
-                  </AppText>
-                </Pressable>
                 <View style={styles.flex}>
                   <AppText variant="title3" rounded>
                     {post.title}
@@ -133,6 +136,9 @@ export default function PostDetail() {
                   <AppText variant="caption" tone="tertiary" style={styles.author}>
                     {post.author.name} · {timeAgo(post.createdAt)}
                   </AppText>
+                  <View style={styles.reactRow}>
+                    <ReactionBar counts={post.reactions} mine={post.myReactions} onToggle={react} size="md" />
+                  </View>
                 </View>
               </View>
 
@@ -204,18 +210,9 @@ const styles = StyleSheet.create({
   },
   list: { padding: Spacing.lg, gap: Spacing.md, flexGrow: 1 },
   postRow: { flexDirection: 'row', gap: Spacing.md },
-  voteCol: {
-    width: 46,
-    borderRadius: Radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: Spacing.sm,
-    gap: 2,
-    alignSelf: 'flex-start',
-  },
-  voteCount: { fontWeight: '700' },
   body: { marginTop: Spacing.sm },
   author: { marginTop: Spacing.md },
+  reactRow: { marginTop: Spacing.md },
   divider: { marginTop: Spacing.lg, paddingTop: Spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
   noComments: { paddingVertical: Spacing.lg },
   commentRow: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'flex-start' },

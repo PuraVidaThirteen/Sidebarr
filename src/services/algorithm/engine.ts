@@ -28,7 +28,7 @@ export const STARTER_ALGORITHMS: FeedAlgorithm[] = [
   {
     id: 'builtin-popular',
     name: 'Popular',
-    description: 'Surfaces the most upvoted and discussed posts.',
+    description: 'Surfaces the most reacted-to and discussed posts.',
     icon: 'flame-outline',
     builtIn: true,
     filters: {},
@@ -99,8 +99,11 @@ export function buildRankContext(
 }
 
 function passesFilters(post: FeedPost, algo: FeedAlgorithm, ctx: RankContext): boolean {
+  // Your own posts always stay visible (Latest, Close ties, custom filters, …).
+  if (post.mine) return true;
+
   const { filters } = algo;
-  if (filters.onlyMyNetwork && !post.mine && !ctx.connectedAuthorIds.has(post.author.id)) return false;
+  if (filters.onlyMyNetwork && !ctx.connectedAuthorIds.has(post.author.id)) return false;
 
   if (filters.mutedKeywords?.length) {
     const hay = `${post.title} ${post.body}`.toLowerCase();

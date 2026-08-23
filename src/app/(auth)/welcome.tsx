@@ -19,7 +19,7 @@ const HIGHLIGHTS: { icon: keyof typeof Ionicons.glyphMap; title: string; body: s
   {
     icon: 'calendar',
     title: 'Events worth attending',
-    body: 'Curated networking events from Luma, Eventbrite and your circles.',
+    body: 'Create events, paste a Luma or Eventbrite link, or browse what\'s nearby.',
   },
   {
     icon: 'people',

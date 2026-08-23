@@ -1,19 +1,22 @@
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ReactionBar } from '@/components/reaction-bar';
+import { SwipeableRow } from '@/components/swipeable-row';
 import { Avatar } from '@/components/ui/avatar';
 import { AppText } from '@/components/ui/text';
 import { MaxContentWidth, Radius, Spacing, Type } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
+import type { ReactionKey } from '@/data/reactions';
 import type { FeedPost } from '@/data/types';
 import { useTheme } from '@/hooks/use-theme';
 import { buildRankContext, DEFAULT_ALGORITHM, rankFeed } from '@/services/algorithm/engine';
 import type { FeedAlgorithm } from '@/services/algorithm/types';
 import { BUILT_IN_ALGORITHMS, getActiveAlgorithmId, getAlgorithms, setActiveAlgorithmId } from '@/services/data/algorithms';
-import { getFeed, toggleVote, unreadNotificationCount } from '@/services/data/feed';
+import { applyReactionToggle, cachePost, getFeed, onPostCreated, toggleReaction, unreadNotificationCount } from '@/services/data/feed';
 import { getNetworkPeople, type NetworkMember } from '@/services/data/network';
 import { timeAgo } from '@/utils/format';
 
@@ -25,6 +28,7 @@ export default function Feed() {
 
   const [posts, setPosts] = useState<FeedPost[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
   const [unread, setUnread] = useState(0);
 
@@ -35,11 +39,17 @@ export default function Feed() {
   const [activeId, setActiveId] = useState(DEFAULT_ALGORITHM.id);
 
   const [rankSalt, setRankSalt] = useState(() => Date.now());
+  const [dismissed, setDismissed] = useState<Set<string>>(new Set());
 
   const load = useCallback(async (q: string) => {
     try {
       const data = await getFeed(q);
-      setPosts(data);
+      setPosts((prev) => {
+        // Keep a just-created post visible if the refetch raced the insert.
+        const ids = new Set(data.map((p) => p.id));
+        const pending = prev.filter((p) => p.mine && !ids.has(p.id));
+        return pending.length ? [...pending, ...data] : data;
+      });
       setRankSalt(Date.now());
     } catch {
       // keep prior
@@ -47,6 +57,14 @@ export default function Feed() {
       setLoading(false);
     }
   }, []);
+
+  // Compose lives on the root stack as a modal, so this tab often stays
+  // focused underneath. Subscribe so a just-created post appears immediately
+  // even when useFocusEffect does not re-run.
+  useEffect(() => onPostCreated((post) => {
+    setPosts((prev) => [post, ...prev.filter((p) => p.id !== post.id)]);
+    setLoading(false);
+  }), []);
 
   // Refetch feed + unread badge + algorithms whenever the tab regains focus (so
   // an algorithm created/edited on the builder screen shows up immediately).
@@ -78,19 +96,33 @@ export default function Feed() {
     const network = members.map((m) => m.person);
     const connectedIds = new Set(members.filter((m) => m.tie === 'connected').map((m) => m.person.id));
     const ctx = buildRankContext(user, network, connectedIds, Date.now(), rankSalt);
-    return rankFeed(posts, activeAlgo, ctx);
-  }, [posts, members, activeAlgo, user, rankSalt]);
+    return rankFeed(posts, activeAlgo, ctx).filter((p) => !dismissed.has(p.id));
+  }, [posts, members, activeAlgo, user, rankSalt, dismissed]);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await load(search);
+    setRefreshing(false);
+  }, [load, search]);
 
   const selectAlgorithm = (id: string) => {
     setActiveId(id);
     setActiveAlgorithmId(id).catch(() => {});
   };
 
-  const vote = (p: FeedPost) => {
-    setPosts((prev) =>
-      prev.map((x) => (x.id === p.id ? { ...x, voted: !x.voted, upvotes: x.upvotes + (x.voted ? -1 : 1) } : x)),
-    );
-    toggleVote(p.id, p.voted).catch(() => {});
+  const openThread = (p: FeedPost) => {
+    cachePost(p);
+    router.push(`/post/${p.id}` as Href);
+  };
+
+  const hidePost = (id: string) => setDismissed((s) => new Set(s).add(id));
+
+  const react = (p: FeedPost, key: ReactionKey) => {
+    const on = p.myReactions.includes(key);
+    setPosts((prev) => prev.map((x) => (x.id === p.id ? applyReactionToggle(x, key) : x)));
+    toggleReaction(p.id, key, on).catch(() => {
+      setPosts((prev) => prev.map((x) => (x.id === p.id ? applyReactionToggle(x, key) : x)));
+    });
   };
 
   return (
@@ -102,6 +134,7 @@ export default function Feed() {
         contentContainerStyle={[styles.content, { paddingTop: insets.top + Spacing.sm, paddingBottom: Spacing.huge * 2 }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
         ListHeaderComponent={
           <View style={styles.header}>
             <View style={styles.topRow}>
@@ -185,39 +218,41 @@ export default function Feed() {
           </View>
         }
         renderItem={({ item }) => (
-          <Pressable
-            onPress={() => router.push(`/post/${item.id}` as Href)}
-            style={({ pressed }) => [styles.card, { backgroundColor: theme.surface, borderColor: theme.border }, pressed && { opacity: 0.85 }]}>
+          <SwipeableRow
+            itemKey={item.id}
+            onSwipeLeft={() => hidePost(item.id)}
+            onSwipeRight={() => openThread(item)}
+            leftLabel="Hide"
+            rightLabel="Reply"
+            leftIcon="close"
+            rightIcon="chatbubble-outline">
             <Pressable
-              onPress={() => vote(item)}
-              hitSlop={8}
-              accessibilityLabel={item.voted ? 'Remove upvote' : 'Upvote'}
-              style={[styles.voteCol, { backgroundColor: item.voted ? theme.primarySoft : theme.surfaceSunken }]}>
-              <Ionicons name="arrow-up" size={18} color={item.voted ? theme.primary : theme.textSecondary} />
-              <AppText variant="footnote" color={item.voted ? theme.primary : theme.textSecondary} style={styles.voteCount}>
-                {item.upvotes}
-              </AppText>
-            </Pressable>
-            <View style={styles.flex}>
-              <AppText variant="headline" numberOfLines={2}>
-                {item.title}
-              </AppText>
-              {item.body ? (
-                <AppText variant="subhead" tone="secondary" numberOfLines={2} style={styles.body}>
-                  {item.body}
+              onPress={() => openThread(item)}
+              style={({ pressed }) => [styles.card, { backgroundColor: theme.surface, borderColor: theme.border }, pressed && { opacity: 0.85 }]}>
+              <View style={styles.flex}>
+                <AppText variant="headline" numberOfLines={2}>
+                  {item.title}
                 </AppText>
-              ) : null}
-              <View style={styles.metaRow}>
-                <AppText variant="caption" tone="tertiary" numberOfLines={1} style={styles.flex}>
-                  {item.author.name} · {timeAgo(item.createdAt)}
-                </AppText>
-                <Ionicons name="chatbubble-outline" size={13} color={theme.textTertiary} />
-                <AppText variant="caption" tone="tertiary">
-                  {item.comments}
-                </AppText>
+                {item.body ? (
+                  <AppText variant="subhead" tone="secondary" numberOfLines={2} style={styles.body}>
+                    {item.body}
+                  </AppText>
+                ) : null}
+                <View style={styles.metaRow}>
+                  <AppText variant="caption" tone="tertiary" numberOfLines={1} style={styles.flex}>
+                    {item.author.name} · {timeAgo(item.createdAt)}
+                  </AppText>
+                  <Ionicons name="chatbubble-outline" size={13} color={theme.textTertiary} />
+                  <AppText variant="caption" tone="tertiary">
+                    {item.comments}
+                  </AppText>
+                </View>
+                <View style={styles.reactRow}>
+                  <ReactionBar counts={item.reactions} mine={item.myReactions} onToggle={(key) => react(item, key)} />
+                </View>
               </View>
-            </View>
-          </Pressable>
+            </Pressable>
+          </SwipeableRow>
         )}
         ListEmptyComponent={
           loading ? (
@@ -300,25 +335,14 @@ const styles = StyleSheet.create({
   algoManage: { backgroundColor: 'transparent' },
   algoChipLabel: { fontWeight: '700' },
   card: {
-    flexDirection: 'row',
-    gap: Spacing.md,
     padding: Spacing.md,
     borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: Spacing.sm,
   },
-  voteCol: {
-    width: 44,
-    borderRadius: Radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: Spacing.sm,
-    gap: 2,
-    alignSelf: 'flex-start',
-  },
-  voteCount: { fontWeight: '700' },
   body: { marginTop: 4 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, marginTop: Spacing.sm },
+  reactRow: { marginTop: Spacing.sm },
   empty: { alignItems: 'center', gap: Spacing.sm, paddingTop: Spacing.huge },
   emptyTitle: { marginTop: Spacing.sm },
   fab: {

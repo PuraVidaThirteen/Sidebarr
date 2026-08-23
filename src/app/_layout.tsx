@@ -56,6 +56,8 @@ function RootNavigator() {
         <Stack.Screen name="group/[id]" />
         <Stack.Screen name="post/[id]" />
         <Stack.Screen name="compose-post" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="compose-event" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="connect-calendar" />
         <Stack.Screen name="algorithms" />
         <Stack.Screen name="algorithm/[id]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="notifications" />

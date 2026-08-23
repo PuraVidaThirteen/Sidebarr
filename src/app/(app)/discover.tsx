@@ -139,6 +139,9 @@ export default function Discover() {
           <AppText variant="title3" style={styles.sectionTitle}>
             Recommended for you
           </AppText>
+          <AppText variant="footnote" tone="tertiary">
+            Swipe right to connect, left to skip.
+          </AppText>
 
           <FlatList
             data={INTEREST_POOL}
@@ -206,7 +209,7 @@ const styles = StyleSheet.create({
   banner: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, padding: Spacing.md, borderRadius: 14 },
   sectionTitle: { marginTop: Spacing.xs },
   filters: { gap: Spacing.sm, paddingVertical: Spacing.xs, paddingRight: Spacing.xl },
-  cardWrap: { paddingHorizontal: Spacing.xl, paddingTop: Spacing.lg },
+  cardWrap: { paddingHorizontal: Spacing.xl, paddingTop: Spacing.lg, overflow: 'visible' },
   empty: { alignItems: 'center', gap: Spacing.sm, paddingTop: Spacing.huge, paddingHorizontal: Spacing.xl },
   emptyTitle: { marginTop: Spacing.sm },
 });

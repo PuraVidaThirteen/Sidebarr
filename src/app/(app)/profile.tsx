@@ -190,6 +190,12 @@ export default function Profile() {
             />
             <View style={[styles.rowDivider, { backgroundColor: theme.border }]} />
             <Row
+              icon="calendar-outline"
+              label="Event calendars"
+              onPress={() => router.push('/connect-calendar' as Href)}
+            />
+            <View style={[styles.rowDivider, { backgroundColor: theme.border }]} />
+            <Row
               icon="notifications-outline"
               label="Notifications"
               onPress={() => router.push('/settings-notifications' as Href)}

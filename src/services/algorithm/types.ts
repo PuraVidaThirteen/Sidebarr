@@ -33,16 +33,18 @@ export type SignalDef = {
   label: string;
   /** One-line explanation shown in the builder. */
   hint: string;
+  /** Emoji shown next to the signal in the builder. */
+  emoji: string;
 };
 
 /** Registry metadata for every tunable signal (drives the builder UI). */
 export const SIGNALS: SignalDef[] = [
-  { key: 'recency', label: 'Recency', hint: 'Newer posts rank higher' },
-  { key: 'popularity', label: 'Popularity', hint: 'More upvotes rank higher' },
-  { key: 'discussion', label: 'Discussion', hint: 'More comments rank higher' },
-  { key: 'affinity', label: 'Shared interests', hint: 'Authors who share your interests' },
-  { key: 'closeness', label: 'Closeness', hint: 'Authors with more mutual connections' },
-  { key: 'chance', label: 'Chance', hint: 'Shuffles the ranking so it is not the same every time' },
+  { key: 'recency', label: 'Recency', emoji: '⚡️', hint: 'Newer posts rank higher' },
+  { key: 'popularity', label: 'Popularity', emoji: '🔥', hint: 'More reactions (like, fire, …) rank higher' },
+  { key: 'discussion', label: 'Discussion', emoji: '💬', hint: 'More comments rank higher' },
+  { key: 'affinity', label: 'Shared interests', emoji: '✨', hint: 'Authors who share your interests' },
+  { key: 'closeness', label: 'Closeness', emoji: '🤝', hint: 'Authors with more mutual connections' },
+  { key: 'chance', label: 'Chance', emoji: '🎲', hint: 'Shuffles the ranking so it is not the same every time' },
 ];
 
 /** Hard filters applied before scoring. All are optional / additive. */

@@ -5,6 +5,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Swit
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
+import { ElmoFire } from '@/components/elmo-fire';
 import { TextField } from '@/components/ui/text-field';
 import { AppText } from '@/components/ui/text';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
@@ -207,6 +208,9 @@ export default function AlgorithmEditor() {
               return (
                 <View key={sig.key} style={[styles.signal, { borderColor: theme.border, borderBottomWidth: i === SIGNALS.length - 1 ? 0 : StyleSheet.hairlineWidth }]}>
                   <View style={styles.signalHead}>
+                    <View style={styles.signalEmoji}>
+                      {sig.key === 'popularity' ? <ElmoFire size={22} /> : <AppText style={styles.signalGlyph}>{sig.emoji}</AppText>}
+                    </View>
                     <View style={styles.flex}>
                       <AppText variant="callout">{sig.label}</AppText>
                       <AppText variant="footnote" tone="tertiary">
@@ -291,7 +295,7 @@ export default function AlgorithmEditor() {
                       {p.title}
                     </AppText>
                     <AppText variant="caption" tone="tertiary" numberOfLines={1}>
-                      {p.author.name} · {p.upvotes} upvotes · {p.comments} comments
+                      {p.author.name} · {p.upvotes} reactions · {p.comments} comments
                     </AppText>
                   </View>
                 </View>
@@ -348,7 +352,9 @@ const styles = StyleSheet.create({
   sectionLabel: { marginTop: Spacing.md, marginLeft: 2, letterSpacing: 0.6 },
   card: { borderRadius: Radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   signal: { padding: Spacing.md, gap: Spacing.sm },
-  signalHead: { flexDirection: 'row', alignItems: 'center' },
+  signalHead: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.md },
+  signalEmoji: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  signalGlyph: { fontSize: 20, lineHeight: 24 },
   segment: { flexDirection: 'row', borderRadius: Radius.md, padding: 3, gap: 3 },
   segItem: { flex: 1, height: 32, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
   segLabel: { fontWeight: '700' },
