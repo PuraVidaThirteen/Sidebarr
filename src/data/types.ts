@@ -1,3 +1,7 @@
+import type { ReactionKey } from './reactions';
+
+export type { ReactionKey } from './reactions';
+
 export type AuthProviderId = 'google' | 'linkedin' | 'github' | 'apple' | 'email';
 
 export type NotifPrefs = {
@@ -48,6 +52,14 @@ export type Person = {
 
 export type EventSource = 'luma' | 'eventbrite' | 'network' | 'discovery';
 export type EventFormat = 'In person' | 'Virtual' | 'Hybrid';
+
+/** A Luma calendar or Eventbrite org a member has connected for ingest. */
+export type EventCalendar = {
+  id: string;
+  source: 'luma' | 'eventbrite';
+  label: string;
+  handle: string;
+};
 
 export type NetworkEvent = {
   id: string;
@@ -136,10 +148,15 @@ export type FeedPost = {
   body: string;
   author: FeedAuthor;
   createdAt: string;
+  /** Total reaction count (feeds the popularity ranking signal). */
   upvotes: number;
   comments: number;
-  /** Whether the viewer has upvoted. */
+  /** Whether the viewer has liked (👍). Kept for callers that still key off it. */
   voted: boolean;
+  /** Counts per reaction emoji. */
+  reactions: Record<ReactionKey, number>;
+  /** Reaction keys the viewer has on this post. */
+  myReactions: ReactionKey[];
   /** Whether the viewer authored it. */
   mine: boolean;
 };

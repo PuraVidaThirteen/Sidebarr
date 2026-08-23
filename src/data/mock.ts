@@ -1,6 +1,7 @@
 import type { Connection, NetworkEvent, Person, User } from './types';
 
 const avatar = (n: number) => `https://i.pravatar.cc/320?img=${n}`;
+const hoursFromNow = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
 
 export const INTEREST_POOL = [
   'AI / ML',
@@ -135,7 +136,7 @@ export const EVENTS: NetworkEvent[] = [
     source: 'luma',
     cover:
       'https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&w=1200&q=80',
-    startsAt: '2026-07-29T18:30:00',
+    startsAt: hoursFromNow(-20),
     venue: 'The Pearl',
     city: 'San Francisco',
     format: 'In person',
@@ -152,7 +153,7 @@ export const EVENTS: NetworkEvent[] = [
     source: 'eventbrite',
     cover:
       'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=1200&q=80',
-    startsAt: '2026-08-04T17:00:00',
+    startsAt: hoursFromNow(8),
     venue: 'Innovation Hub',
     city: 'San Francisco',
     format: 'Hybrid',
@@ -169,7 +170,7 @@ export const EVENTS: NetworkEvent[] = [
     source: 'luma',
     cover:
       'https://images.unsplash.com/photo-1531058020387-3be344556be6?auto=format&fit=crop&w=1200&q=80',
-    startsAt: '2026-08-11T12:00:00',
+    startsAt: hoursFromNow(30),
     venue: 'Virtual',
     city: 'Online',
     format: 'Virtual',
@@ -186,7 +187,7 @@ export const EVENTS: NetworkEvent[] = [
     source: 'network',
     cover:
       'https://images.unsplash.com/photo-1556761175-5973dc0f32e7?auto=format&fit=crop&w=1200&q=80',
-    startsAt: '2026-08-18T08:30:00',
+    startsAt: hoursFromNow(24 * 5),
     venue: 'Cadence HQ',
     city: 'Austin',
     format: 'In person',
@@ -195,6 +196,24 @@ export const EVENTS: NetworkEvent[] = [
     attendeeAvatars: [avatar(3), avatar(11), avatar(16)],
     tags: ['Fintech', 'Growth'],
     goingFriends: 4,
+  },
+  {
+    id: 'e5',
+    title: 'Women in Product mixer',
+    host: 'City meetup',
+    source: 'discovery',
+    cover:
+      'https://images.unsplash.com/photo-1515187029135-18ee286d815b?auto=format&fit=crop&w=1200&q=80',
+    startsAt: hoursFromNow(24 * 10),
+    venue: 'The Assembly',
+    city: 'San Francisco',
+    format: 'In person',
+    price: 'See details',
+    attendeeCount: 89,
+    attendeeAvatars: [avatar(7), avatar(14), avatar(2)],
+    tags: ['Networking'],
+    goingFriends: 3,
+    url: 'https://example.com/event',
   },
 ];
 

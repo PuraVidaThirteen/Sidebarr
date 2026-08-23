@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { type Href, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { type Href, useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -15,13 +15,15 @@ import { useAuth } from '@/context/auth';
 import { useTheme } from '@/hooks/use-theme';
 import { getEvents } from '@/services/data/events';
 import { isSupabaseConfigured } from '@/services/supabase/client';
+import { visibleEvents } from '@/utils/format';
 
 type Filter = 'all' | EventSource;
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: 'All events' },
+  { key: 'network', label: 'From Network' },
   { key: 'luma', label: 'Luma' },
   { key: 'eventbrite', label: 'Eventbrite' },
-  { key: 'network', label: 'From Network' },
+  { key: 'discovery', label: 'From the web' },
 ];
 
 export default function Events() {
@@ -34,38 +36,39 @@ export default function Events() {
   const [loading, setLoading] = useState(true);
   const [live, setLive] = useState(isSupabaseConfigured);
 
-  useEffect(() => {
-    let active = true;
+  const load = useCallback(() => {
     getEvents()
       .then((data) => {
-        if (!active) return;
         setAllEvents(data);
-        setLive(isSupabaseConfigured); // succeeded from the configured source
+        setLive(isSupabaseConfigured);
       })
       .catch(() => {
-        if (!active) return;
-        setAllEvents(EVENTS); // fall back to mock on error
+        setAllEvents(EVENTS);
         setLive(false);
       })
-      .finally(() => active && setLoading(false));
-    return () => {
-      active = false;
-    };
+      .finally(() => setLoading(false));
   }, []);
 
-  const events = useMemo(
-    () => (filter === 'all' ? allEvents : allEvents.filter((e) => e.source === filter)),
-    [filter, allEvents],
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
   );
 
+  const events = useMemo(() => {
+    const visible = visibleEvents(allEvents);
+    return filter === 'all' ? visible : visible.filter((e) => e.source === filter);
+  }, [filter, allEvents]);
+
   return (
+    <View style={{ flex: 1, backgroundColor: theme.background }}>
     <FlatList
       data={events}
       keyExtractor={(e) => e.id}
       style={{ backgroundColor: theme.background }}
       contentContainerStyle={[
         styles.content,
-        { paddingTop: insets.top + Spacing.sm, paddingBottom: Spacing.huge },
+        { paddingTop: insets.top + Spacing.sm, paddingBottom: Spacing.huge * 2 },
       ]}
       showsVerticalScrollIndicator={false}
       renderItem={({ item }) => (
@@ -104,7 +107,7 @@ export default function Events() {
             </View>
           </View>
           <AppText variant="subhead" tone="secondary">
-            Networking events near you, pulled from Luma, Eventbrite and your circles.
+            Create one, paste a Luma or Eventbrite link, or browse what&apos;s nearby.
           </AppText>
 
           <FlatList
@@ -128,12 +131,22 @@ export default function Events() {
           <View style={styles.empty}>
             <Ionicons name="calendar-outline" size={52} color={theme.textTertiary} />
             <AppText variant="subhead" tone="secondary" center style={styles.emptyText}>
-              No events from this source yet. Check back soon.
+              Nothing here yet. Create an event or paste a Luma / Eventbrite link.
             </AppText>
           </View>
         )
       }
     />
+      <Pressable
+        onPress={() => router.push('/compose-event' as Href)}
+        accessibilityLabel="Add event"
+        style={[styles.fab, { backgroundColor: theme.primary }]}>
+        <Ionicons name="add" size={22} color={theme.onPrimary} />
+        <AppText variant="callout" color={theme.onPrimary} style={styles.fabLabel}>
+          Add
+        </AppText>
+      </Pressable>
+    </View>
   );
 }
 
@@ -163,4 +176,21 @@ const styles = StyleSheet.create({
   cardWrap: { paddingHorizontal: Spacing.xl, paddingBottom: Spacing.lg },
   empty: { alignItems: 'center', paddingTop: Spacing.huge, paddingHorizontal: Spacing.xl },
   emptyText: { marginTop: Spacing.md },
+  fab: {
+    position: 'absolute',
+    right: Spacing.xl,
+    bottom: Spacing.xl,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    height: 52,
+    paddingHorizontal: Spacing.xl,
+    borderRadius: Radius.pill,
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+  fabLabel: { fontWeight: '700' },
 });

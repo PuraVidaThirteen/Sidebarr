@@ -11,7 +11,7 @@ import { AppText } from '@/components/ui/text';
 import { Brand, Fill, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { EventSource, NetworkEvent } from '@/data/types';
-import { formatEventDate, relativeDay } from '@/utils/format';
+import { formatEventDate, isEventPast, relativeDay } from '@/utils/format';
 
 const SOURCE_META: Record<EventSource, { label: string; color: string }> = {
   luma: { label: 'Luma', color: '#F5522F' },
@@ -35,9 +35,13 @@ export function EventCard({ event }: { event: NetworkEvent }) {
   const theme = useTheme();
   const router = useRouter();
   const extra = Math.max(0, event.attendeeCount - event.attendeeAvatars.length);
+  const past = isEventPast(event.startsAt);
 
   return (
-    <PressableCard elevated style={styles.card} onPress={() => router.push(`/event/${event.id}`)}>
+    <PressableCard
+      elevated
+      style={[styles.card, past && styles.pastCard]}
+      onPress={() => router.push(`/event/${event.id}`)}>
       <View style={styles.coverWrap}>
         <Image source={{ uri: event.cover }} style={styles.cover} contentFit="cover" transition={200} />
         <LinearGradient colors={['transparent', 'rgba(0,0,0,0.55)']} style={styles.coverGradient} />
@@ -45,7 +49,7 @@ export function EventCard({ event }: { event: NetworkEvent }) {
           <SourceBadge source={event.source} />
           <View style={styles.datePill}>
             <AppText variant="caption" color="#FFFFFF">
-              {relativeDay(event.startsAt)}
+              {past ? 'Ended' : relativeDay(event.startsAt)}
             </AppText>
           </View>
         </View>
@@ -92,11 +96,11 @@ export function EventCard({ event }: { event: NetworkEvent }) {
               {event.goingFriends > 0 ? `${event.goingFriends} connections going` : `${event.attendeeCount} attending`}
             </AppText>
           </View>
-          <View style={[styles.rsvp, { backgroundColor: theme.primarySoft }]}>
-            <AppText variant="caption" tone="primary">
-              RSVP
+          <View style={[styles.rsvp, { backgroundColor: past ? theme.surfaceSunken : theme.primarySoft }]}>
+            <AppText variant="caption" tone={past ? 'tertiary' : 'primary'}>
+              {past ? 'Ended' : 'RSVP'}
             </AppText>
-            <Ionicons name="chevron-forward" size={14} color={theme.primary} />
+            {past ? null : <Ionicons name="chevron-forward" size={14} color={theme.primary} />}
           </View>
         </View>
       </View>
@@ -106,6 +110,7 @@ export function EventCard({ event }: { event: NetworkEvent }) {
 
 const styles = StyleSheet.create({
   card: { overflow: 'hidden' },
+  pastCard: { opacity: 0.48 },
   coverWrap: { height: 150, backgroundColor: '#00000010' },
   cover: { ...Fill },
   coverGradient: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 70 },

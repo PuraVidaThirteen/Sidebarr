@@ -1,16 +1,23 @@
-// Network — event ingestion agent (Supabase Edge Function, Deno)
+// Network — event ingestion (Supabase Edge Function, Deno)
 //
-// Fetches networking events from Luma and Eventbrite and upserts them into the
-// app's `events` table via the service-role client (bypasses RLS so inserts
-// work). The app's Events tab reads that table directly, so ingested events
-// appear with no app change. Re-running updates existing rows instead of
-// duplicating, keyed on the table's `unique (source, source_id)` constraint.
+// Layered sources:
+//   1. Official Luma / Eventbrite  — events you own (calendar key / org token)
+//   2. Unofficial Luma discover    — public city/category JSON luma.com uses
+//   3. Discovery aggregator        — Google Events via RapidAPI, networking-only
+//   4. Host-connected calendars    — event_calendars rows (Luma public cal, EB org)
 //
-// Deploy:   supabase functions deploy ingest-events
-// Secrets:  supabase secrets set EVENTBRITE_TOKEN=... EVENTBRITE_ORG_ID=... LUMA_API_KEY=...
-// SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are auto-injected into every edge function.
+// POST {} or { action: 'ingest' }           scheduled full ingest
+// POST { action: 'import', url }            one Luma/Eventbrite URL (or calendar)
+// POST { action: 'resolve-luma', url }      classify a Luma URL (event vs calendar)
+// POST { action: 'sync-luma-calendar', calendar_api_id }
+//
+// Deploy:  supabase functions deploy ingest-events
+// Secrets: EVENTBRITE_TOKEN, EVENTBRITE_ORG_ID, LUMA_API_KEY, EVENTS_API_KEY
+// Optional: LUMA_CITIES=sf,nyc,austin,london  LUMA_CATEGORIES=tech,ai
+//           LUMA_UNOFFICIAL=0 to disable unofficial Luma
+//           EVENTS_CITIES  EVENTS_QUERY
 
-import { createClient } from 'npm:@supabase/supabase-js';
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -18,8 +25,6 @@ const cors = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
-// Shape of a row in the `events` table (see db/schema.sql). `source_id` is used
-// with `title` etc.; the upsert conflict target is (source, source_id).
 type EventRow = {
   source: 'luma' | 'eventbrite' | 'network' | 'discovery';
   source_id: string;
@@ -32,144 +37,226 @@ type EventRow = {
   format: 'In person' | 'Virtual' | 'Hybrid';
   price: string;
   tags: string[];
-  url: string | null; // external register/details link
+  url: string | null;
+  created_by?: string | null;
 };
 
+const PLACE_COORDS: Record<string, { lat: number; lon: number; city: string }> = {
+  sf: { lat: 37.7749, lon: -122.4194, city: 'San Francisco' },
+  nyc: { lat: 40.7128, lon: -74.006, city: 'New York' },
+  austin: { lat: 30.2672, lon: -97.7431, city: 'Austin' },
+  london: { lat: 51.5074, lon: -0.1278, city: 'London' },
+  la: { lat: 34.0522, lon: -118.2437, city: 'Los Angeles' },
+  seattle: { lat: 47.6062, lon: -122.3321, city: 'Seattle' },
+  chicago: { lat: 41.8781, lon: -87.6298, city: 'Chicago' },
+  boston: { lat: 42.3601, lon: -71.0589, city: 'Boston' },
+  berlin: { lat: 52.52, lon: 13.405, city: 'Berlin' },
+  singapore: { lat: 1.3521, lon: 103.8198, city: 'Singapore' },
+};
+
+const KEEP_NETWORKING =
+  /\b(network|networking|meetup|mixer|founder|startup|cowork|co-work|demo(?:\s|-)night|pitch|career|professional|builder|hackathon|roundtable|happy hour|after.?hours|community|connect)\b/i;
+const DROP_NOISE =
+  /\b(concert|festival|tour dates|comedy|stand-?up|movie screening|nba|nfl|mlb|nhl|soccer|premier league|theatre|theater|rave|music festival|wrestling|circus)\b/i;
+
+function csvEnv(name: string, fallback: string): string[] {
+  return (Deno.env.get(name) ?? fallback)
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function json(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...cors, 'Content-Type': 'application/json' },
+  });
+}
+
+function isNetworking(title: string, extra = ''): boolean {
+  const t = `${title} ${extra}`;
+  if (DROP_NOISE.test(t)) return false;
+  return KEEP_NETWORKING.test(t);
+}
+
+function lumaToRow(entry: any): EventRow | null {
+  const e = entry?.event ?? entry;
+  const id = e?.api_id;
+  const start = e?.start_at ?? entry?.start_at;
+  if (!id || !start) return null;
+  const geo = e?.geo_address_info ?? {};
+  const hosts: any[] = Array.isArray(entry?.hosts) ? entry.hosts : [];
+  const host = hosts[0]?.name || entry?.calendar?.name || e?.host?.name || '';
+  const ticket = entry?.ticket_info ?? {};
+  const online = e?.location_type === 'online';
+  const slug = typeof e?.url === 'string' ? e.url.replace(/^https?:\/\/[^/]+\//, '') : '';
+  const url = slug ? (slug.startsWith('http') ? slug : `https://luma.com/${slug}`) : null;
+  return {
+    source: 'luma',
+    source_id: String(id),
+    title: e?.name ?? 'Untitled event',
+    host,
+    cover_url: e?.cover_url ?? null,
+    starts_at: new Date(start).toISOString(),
+    venue: geo.full_address || geo.address || geo.city_state || (online ? 'Virtual' : null),
+    city: geo.city || (typeof geo.city_state === 'string' ? geo.city_state.split(',')[0] : null),
+    format: online ? 'Virtual' : 'In person',
+    price: ticket.is_free === true ? 'Free' : ticket.price ? String(ticket.price) : 'See details',
+    tags: ['Luma'],
+    url,
+  };
+}
+
+async function upsert(supabase: SupabaseClient, rows: EventRow[]): Promise<number> {
+  if (!rows.length) return 0;
+  const { error } = await supabase.from('events').upsert(rows, {
+    onConflict: 'source,source_id',
+    ignoreDuplicates: false,
+  });
+  if (error) throw new Error(error.message);
+  return rows.length;
+}
+
 // ---------------------------------------------------------------------------
-// Eventbrite
+// Official Eventbrite / Luma (events you own)
 // ---------------------------------------------------------------------------
-// NOTE: Eventbrite's public event *search* API was deprecated years ago. The
-// supported path for a token is listing events for an organization you own:
-//   GET /v3/organizations/{org_id}/events/
-// Confirm your org id at https://www.eventbrite.com/account-settings/apps
-// (Organizations) and the private token at the same page.
 async function fetchEventbrite(): Promise<EventRow[]> {
   const token = Deno.env.get('EVENTBRITE_TOKEN');
   const orgId = Deno.env.get('EVENTBRITE_ORG_ID');
   if (!token || !orgId) return [];
-
-  const url =
-    `https://www.eventbriteapi.com/v3/organizations/${orgId}/events/` +
-    `?status=live&expand=venue,ticket_availability`;
-
-  const res = await fetch(url, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!res.ok) {
-    throw new Error(`Eventbrite ${res.status}: ${await res.text()}`);
-  }
-
-  const data = await res.json();
-  const events: any[] = data?.events ?? [];
-
-  return events
-    .filter((e) => e?.id && e?.start?.utc)
-    .map((e): EventRow => {
-      // ticket_availability rarely gives a clean single price; treat a fully
-      // free event as 'Free' and otherwise point the user at the ticket page.
-      const isFree = e?.ticket_availability?.is_free === true;
-      return {
-        source: 'eventbrite',
-        source_id: String(e.id),
-        title: e?.name?.text ?? 'Untitled event',
-        // Organizer name isn't in this payload without &expand=organizer;
-        // leave blank rather than make an extra call per event.
-        host: e?.organizer?.name ?? '',
-        cover_url: e?.logo?.url ?? null,
-        starts_at: e.start.utc,
-        venue: e?.venue?.name ?? null,
-        city: e?.venue?.address?.city ?? null,
-        format: e?.online_event ? 'Virtual' : 'In person',
-        price: isFree ? 'Free' : 'See tickets',
-        tags: [],
-        url: e?.url ?? null,
-      };
-    });
+  return fetchEventbriteOrg(token, orgId);
 }
 
-// ---------------------------------------------------------------------------
-// Luma
-// ---------------------------------------------------------------------------
-// NOTE: verify these field names against the current Luma public API docs —
-// the shape has changed over time. As of writing:
-//   GET https://public-api.lu.ma/public/v1/calendar/list-events
-//   header: x-luma-api-key: <key>
-//   -> { entries: [{ event: { api_id, name, cover_url, start_at, timezone,
-//                             geo_address_info?: { address, city, ... } } }] }
-// Get the key from your Luma calendar: Settings → Options → API (Luma Plus).
-async function fetchLuma(): Promise<EventRow[]> {
+async function fetchEventbriteOrg(token: string, orgId: string): Promise<EventRow[]> {
+  const url =
+    `https://www.eventbriteapi.com/v3/organizations/${orgId}/events/` +
+    `?status=live&expand=venue,ticket_availability,organizer`;
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) throw new Error(`Eventbrite ${res.status}: ${await res.text()}`);
+  const data = await res.json();
+  return ((data?.events ?? []) as any[])
+    .filter((e) => e?.id && e?.start?.utc)
+    .map((e): EventRow => ({
+      source: 'eventbrite',
+      source_id: String(e.id),
+      title: e?.name?.text ?? 'Untitled event',
+      host: e?.organizer?.name ?? '',
+      cover_url: e?.logo?.url ?? null,
+      starts_at: e.start.utc,
+      venue: e?.venue?.name ?? (e?.online_event ? 'Virtual' : null),
+      city: e?.venue?.address?.city ?? null,
+      format: e?.online_event ? 'Virtual' : 'In person',
+      price: e?.ticket_availability?.is_free === true ? 'Free' : 'See tickets',
+      tags: ['Eventbrite'],
+      url: e?.url ?? null,
+    }));
+}
+
+async function fetchLumaOfficial(): Promise<EventRow[]> {
   const key = Deno.env.get('LUMA_API_KEY');
   if (!key) return [];
-
   const res = await fetch('https://public-api.lu.ma/public/v1/calendar/list-events', {
     headers: { 'x-luma-api-key': key },
   });
-  if (!res.ok) {
-    throw new Error(`Luma ${res.status}: ${await res.text()}`);
-  }
-
+  if (!res.ok) throw new Error(`Luma ${res.status}: ${await res.text()}`);
   const data = await res.json();
-  const entries: any[] = data?.entries ?? [];
-
-  return entries
-    .map((entry) => entry?.event ?? entry) // tolerate either {event:{...}} or a flat event
-    .filter((e) => e?.api_id && e?.start_at)
-    .map((e): EventRow => {
-      const geo = e?.geo_address_info;
-      const hasVenue = !!geo;
-      return {
-        source: 'luma',
-        source_id: String(e.api_id),
-        title: e?.name ?? 'Untitled event',
-        host: e?.host?.name ?? '',
-        cover_url: e?.cover_url ?? null,
-        starts_at: e.start_at,
-        venue: geo?.address ?? (hasVenue ? null : 'Virtual'),
-        city: geo?.city ?? null,
-        format: hasVenue ? 'In person' : 'Virtual',
-        price: 'Free',
-        tags: [],
-        url: e?.url ? `https://lu.ma/${e.url}` : null,
-      };
-    });
+  return ((data?.entries ?? []) as any[]).map((entry) => lumaToRow(entry)).filter((r): r is EventRow => !!r);
 }
 
 // ---------------------------------------------------------------------------
-// Broad discovery via Real-Time Events Search (RapidAPI)
+// Unofficial Luma discover (public JSON the luma.com UI calls; no key)
+// GET https://api.luma.com/discover/get-paginated-events?slug=tech&latitude=&longitude=
+// Place slugs (sf) self-scope; category slugs (tech, ai) need coordinates.
 // ---------------------------------------------------------------------------
-// Aggregates Google's event results (Eventbrite, Meetup, local sites…), so it
-// returns events across the web — not just ones you own. Set EVENTS_API_KEY to
-// your RapidAPI key for "Real-Time Events Search". Optional tuning:
-//   EVENTS_CITIES  comma list of cities (default: a few major metros)
-//   EVENTS_QUERY   keywords (default: "networking")
-// Get the key: https://rapidapi.com/OpenWeb-Ninja/api/real-time-events-search
+async function fetchLumaDiscoverPage(params: URLSearchParams): Promise<any[]> {
+  const url = `https://api.luma.com/discover/get-paginated-events?${params}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`luma-unofficial ${res.status}: ${await res.text()}`);
+  const data = await res.json();
+  return Array.isArray(data?.entries) ? data.entries : [];
+}
+
+async function fetchUnofficialLuma(): Promise<EventRow[]> {
+  if ((Deno.env.get('LUMA_UNOFFICIAL') ?? '1') === '0') return [];
+  const cities = csvEnv('LUMA_CITIES', 'sf,nyc,austin,london');
+  const categories = csvEnv('LUMA_CATEGORIES', 'tech,ai');
+  const seen = new Set<string>();
+  const out: EventRow[] = [];
+
+  for (const slug of cities) {
+    const place = PLACE_COORDS[slug];
+    for (const category of categories) {
+      const params = new URLSearchParams({
+        slug: category,
+        pagination_limit: '20',
+      });
+      if (place) {
+        params.set('latitude', String(place.lat));
+        params.set('longitude', String(place.lon));
+      } else {
+        // Unknown slug: treat it as a place slug (no coords required).
+        params.set('slug', slug);
+      }
+      const entries = await fetchLumaDiscoverPage(params);
+      for (const entry of entries) {
+        const row = lumaToRow(entry);
+        if (!row || seen.has(row.source_id)) continue;
+        const blob = `${row.title} ${row.host} ${row.tags.join(' ')}`;
+        if (DROP_NOISE.test(blob)) continue;
+        seen.add(row.source_id);
+        if (place && !row.city) row.city = place.city;
+        out.push(row);
+      }
+    }
+  }
+  return out;
+}
+
+async function fetchLumaCalendar(calendarApiId: string): Promise<EventRow[]> {
+  const params = new URLSearchParams({
+    calendar_api_id: calendarApiId,
+    period: 'future',
+    pagination_limit: '25',
+  });
+  const res = await fetch(`https://api.luma.com/calendar/get-items?${params}`);
+  if (!res.ok) throw new Error(`luma calendar ${res.status}: ${await res.text()}`);
+  const data = await res.json();
+  return ((data?.entries ?? []) as any[]).map((entry) => lumaToRow(entry)).filter((r): r is EventRow => !!r);
+}
+
+// ---------------------------------------------------------------------------
+// Broad discovery via Real-Time Events Search (RapidAPI) — networking only
+// ---------------------------------------------------------------------------
 async function fetchDiscovery(): Promise<EventRow[]> {
   const key = Deno.env.get('EVENTS_API_KEY');
   if (!key) return [];
   const host = 'real-time-events-search.p.rapidapi.com';
-  const cities = (Deno.env.get('EVENTS_CITIES') ?? 'San Francisco,New York,Austin,London')
-    .split(',')
-    .map((c) => c.trim())
-    .filter(Boolean);
-  const keywords = Deno.env.get('EVENTS_QUERY') ?? 'networking';
-
+  const cities = csvEnv('EVENTS_CITIES', 'San Francisco,New York,Austin,London');
+  const keywords = Deno.env.get('EVENTS_QUERY') ?? 'networking meetup';
   const out: EventRow[] = [];
+  const seen = new Set<string>();
+
   for (const city of cities) {
     const query = `${keywords} events in ${city}`;
     const url = `https://${host}/search-events?query=${encodeURIComponent(query)}&date=month&is_virtual=false&start=0`;
     const res = await fetch(url, { headers: { 'X-RapidAPI-Key': key, 'X-RapidAPI-Host': host } });
     if (!res.ok) throw new Error(`discovery ${res.status}: ${await res.text()}`);
     const data = await res.json();
-    const items: any[] = data?.data ?? [];
-    for (const e of items) {
+    for (const e of data?.data ?? []) {
       const id = e?.event_id ?? e?.link;
       const start = e?.start_time_utc ?? e?.start_time;
       if (!id || !start) continue;
+      const title = e?.name ?? 'Untitled event';
+      const extra = `${e?.venue?.name ?? ''} ${e?.publisher ?? ''} ${e?.description ?? ''}`;
+      if (!isNetworking(title, extra)) continue;
+      const sid = String(id);
+      if (seen.has(sid)) continue;
+      seen.add(sid);
       const venue = e?.venue ?? {};
       out.push({
         source: 'discovery',
-        source_id: String(id),
-        title: e?.name ?? 'Untitled event',
+        source_id: sid,
+        title,
         host: venue?.name ?? e?.publisher ?? '',
         cover_url: e?.thumbnail ?? null,
         starts_at: new Date(start).toISOString(),
@@ -177,7 +264,7 @@ async function fetchDiscovery(): Promise<EventRow[]> {
         city: venue?.city ?? city,
         format: e?.is_virtual ? 'Virtual' : 'In person',
         price: 'See details',
-        tags: [keywords],
+        tags: ['Networking'],
         url: e?.link ?? null,
       });
     }
@@ -185,43 +272,303 @@ async function fetchDiscovery(): Promise<EventRow[]> {
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// URL import / Luma page resolve (HTML __NEXT_DATA__ or event_api_id)
+// ---------------------------------------------------------------------------
+const LUMA_UA =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+
+function isLumaUrl(raw: string): boolean {
+  try {
+    return /(^|\.)(lu\.ma|luma\.com|luma\.link)$/i.test(new URL(raw.trim()).hostname);
+  } catch {
+    return false;
+  }
+}
+
+function parseLumaSlug(raw: string): string | null {
+  try {
+    const u = new URL(raw.trim());
+    if (!/(^|\.)(lu\.ma|luma\.com)$/i.test(u.hostname)) return null;
+    const parts = u.pathname.split('/').filter(Boolean);
+    if (!parts.length) return null;
+    if (['discover', 'home', 'signin', 'create', 'pricing'].includes(parts[0].toLowerCase())) return null;
+    if (parts[0] === 'event' || parts[0] === 'e') return parts[1] ?? null;
+    return parts[0];
+  } catch {
+    return null;
+  }
+}
+
+function parseEventbriteId(raw: string): string | null {
+  try {
+    const u = new URL(raw.trim());
+    if (!/eventbrite\./i.test(u.hostname)) return null;
+    return (
+      raw.match(/tickets-(\d{8,})/i)?.[1] ??
+      u.pathname.match(/\/e\/(\d{8,})/)?.[1] ??
+      u.pathname.match(/\/events\/(\d{8,})/)?.[1] ??
+      null
+    );
+  } catch {
+    return null;
+  }
+}
+
+function parseNextData(html: string): any | null {
+  const marker = '<script id="__NEXT_DATA__" type="application/json">';
+  const start = html.indexOf(marker);
+  if (start < 0) return null;
+  const jsonStart = start + marker.length;
+  const jsonEnd = html.indexOf('</script>', jsonStart);
+  if (jsonEnd < 0) return null;
+  try {
+    return JSON.parse(html.slice(jsonStart, jsonEnd));
+  } catch {
+    return null;
+  }
+}
+
+async function fetchLumaPage(urlOrSlug: string): Promise<any> {
+  const target = /^https?:\/\//i.test(urlOrSlug.trim())
+    ? urlOrSlug.trim()
+    : `https://luma.com/${encodeURIComponent(urlOrSlug)}`;
+  const res = await fetch(target, {
+    headers: { 'User-Agent': LUMA_UA },
+    redirect: 'follow',
+  });
+  if (!res.ok) throw new Error(`Could not open that Luma page (${res.status}).`);
+  const html = await res.text();
+  const next = parseNextData(html);
+  const initial = next?.props?.pageProps?.initialData;
+  if (!initial?.kind || !initial?.data) throw new Error('That Luma link did not look like an event or calendar.');
+  return initial;
+}
+
+async function fetchLumaEventById(apiId: string): Promise<EventRow> {
+  const res = await fetch(`https://api.luma.com/event/get?event_api_id=${encodeURIComponent(apiId)}`);
+  if (!res.ok) throw new Error(`Luma event ${res.status}: ${await res.text()}`);
+  const data = await res.json();
+  const row = lumaToRow(data);
+  if (!row) throw new Error('Luma returned an event we could not read.');
+  return row;
+}
+
+function eventFromJsonLd(raw: string, source: EventRow['source'], sourceId: string, fallbackUrl: string): EventRow | null {
+  const blocks = [...raw.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/gi)];
+  for (const m of blocks) {
+    try {
+      const parsed = JSON.parse(m[1]);
+      const nodes = Array.isArray(parsed) ? parsed : parsed['@graph'] ? parsed['@graph'] : [parsed];
+      const ev = nodes.find((n: any) => String(n?.['@type'] ?? '').toLowerCase().includes('event'));
+      if (!ev?.name || !ev?.startDate) continue;
+      const loc = ev.location;
+      const locName = typeof loc === 'string' ? loc : loc?.name ?? loc?.address?.addressLocality ?? null;
+      const city =
+        (typeof loc === 'object' && (loc?.address?.addressLocality || loc?.address?.addressRegion)) || null;
+      const image = Array.isArray(ev.image) ? ev.image[0] : ev.image;
+      return {
+        source,
+        source_id: sourceId,
+        title: ev.name,
+        host: ev.organizer?.name ?? ev.performer?.name ?? '',
+        cover_url: typeof image === 'string' ? image : image?.url ?? null,
+        starts_at: new Date(ev.startDate).toISOString(),
+        venue: locName,
+        city: typeof city === 'string' ? city : null,
+        format: /online|virtual/i.test(JSON.stringify(loc ?? ev.eventAttendanceMode ?? '')) ? 'Virtual' : 'In person',
+        price: ev.isAccessibleForFree ? 'Free' : 'See details',
+        tags: [],
+        url: ev.url ?? fallbackUrl,
+      };
+    } catch {
+      // try the next block
+    }
+  }
+  return null;
+}
+
+async function importEventbrite(url: string): Promise<EventRow[]> {
+  const id = parseEventbriteId(url);
+  if (!id) throw new Error('That does not look like an Eventbrite event link.');
+  const token = Deno.env.get('EVENTBRITE_TOKEN');
+  if (token) {
+    const res = await fetch(
+      `https://www.eventbriteapi.com/v3/events/${id}/?expand=venue,ticket_availability,organizer`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    if (res.ok) {
+      const e = await res.json();
+      return [
+        {
+          source: 'eventbrite',
+          source_id: String(e.id ?? id),
+          title: e?.name?.text ?? 'Untitled event',
+          host: e?.organizer?.name ?? '',
+          cover_url: e?.logo?.url ?? null,
+          starts_at: e?.start?.utc ?? new Date().toISOString(),
+          venue: e?.venue?.name ?? (e?.online_event ? 'Virtual' : null),
+          city: e?.venue?.address?.city ?? null,
+          format: e?.online_event ? 'Virtual' : 'In person',
+          price: e?.ticket_availability?.is_free === true ? 'Free' : 'See tickets',
+          tags: ['Eventbrite'],
+          url: e?.url ?? url,
+        },
+      ];
+    }
+  }
+  const page = await fetch(url, { headers: { 'User-Agent': 'NetworkApp/1.0 (event-import)' } });
+  if (!page.ok) throw new Error(`Could not open that Eventbrite page (${page.status}).`);
+  const row = eventFromJsonLd(await page.text(), 'eventbrite', id, url);
+  if (!row) throw new Error('Could not read that Eventbrite event. Try a public event page.');
+  return [row];
+}
+
+type LumaResolve =
+  | { kind: 'event'; event: EventRow; calendar_api_id?: string; label?: string }
+  | { kind: 'calendar'; calendar_api_id: string; label: string; slug: string };
+
+function calendarFrom(data: any): { calendar_api_id?: string; label?: string; slug?: string } {
+  const cal = data?.calendar ?? data;
+  const calendar_api_id = typeof cal?.api_id === 'string' && cal.api_id.startsWith('cal-') ? cal.api_id : undefined;
+  return {
+    calendar_api_id,
+    label: typeof cal?.name === 'string' ? cal.name : undefined,
+    slug: typeof cal?.slug === 'string' ? cal.slug : undefined,
+  };
+}
+
+async function resolveLuma(url: string): Promise<LumaResolve> {
+  if (!isLumaUrl(url)) throw new Error('That does not look like a Luma link.');
+  const slug = parseLumaSlug(url);
+  if (slug?.startsWith('evt-')) {
+    return { kind: 'event', event: await fetchLumaEventById(slug) };
+  }
+  // Follow luma.link short URLs (and any other Luma URL) to the public page.
+  const initial = await fetchLumaPage(url);
+  if (initial.kind === 'event') {
+    const apiId = initial.data?.api_id ?? initial.data?.event?.api_id;
+    const cal = calendarFrom(initial.data);
+    const event =
+      typeof apiId === 'string' && apiId.startsWith('evt-')
+        ? await fetchLumaEventById(apiId)
+        : lumaToRow(initial.data);
+    if (!event) throw new Error('Could not read that Luma event.');
+    return { kind: 'event', event, ...cal };
+  }
+  if (initial.kind === 'calendar') {
+    const cal = calendarFrom(initial.data);
+    if (!cal.calendar_api_id) throw new Error('Could not read that Luma calendar.');
+    return {
+      kind: 'calendar',
+      calendar_api_id: cal.calendar_api_id,
+      label: cal.label ?? slug ?? 'Luma calendar',
+      slug: cal.slug ?? slug ?? '',
+    };
+  }
+  throw new Error('That Luma link is not a public event or calendar.');
+}
+
+async function importFromUrl(url: string): Promise<EventRow[]> {
+  if (isLumaUrl(url)) {
+    const resolved = await resolveLuma(url);
+    if (resolved.kind === 'event') return [resolved.event];
+    return fetchLumaCalendar(resolved.calendar_api_id);
+  }
+  if (parseEventbriteId(url) || /eventbrite\./i.test(url)) {
+    return importEventbrite(url);
+  }
+  throw new Error('Paste a Luma or Eventbrite event link.');
+}
+
+async function fetchConnectedCalendars(supabase: SupabaseClient): Promise<{ rows: EventRow[]; errors: string[] }> {
+  const errors: string[] = [];
+  const { data, error } = await supabase.from('event_calendars').select('source, handle, secret, label');
+  if (error) {
+    if (/does not exist|schema cache|event_calendars/i.test(error.message)) {
+      return { rows: [], errors: ['event_calendars: skipped (run db/events-layered.sql)'] };
+    }
+    throw new Error(error.message);
+  }
+  const rows: EventRow[] = [];
+  for (const cal of data ?? []) {
+    try {
+      if (cal.source === 'luma') {
+        rows.push(...(await fetchLumaCalendar(cal.handle)));
+      } else if (cal.source === 'eventbrite') {
+        if (!cal.secret) {
+          errors.push(`eventbrite ${cal.label}: skipped (no token)`);
+          continue;
+        }
+        rows.push(...(await fetchEventbriteOrg(cal.secret, cal.handle)));
+      }
+    } catch (e) {
+      errors.push(`${cal.source} ${cal.label}: ${e instanceof Error ? e.message : 'unknown'}`);
+    }
+  }
+  return { rows, errors };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
 
-  const errors: string[] = [];
-  const ingested: Record<string, number | null> = { luma: null, eventbrite: null, discovery: null };
+  let body: Record<string, unknown> = {};
+  try {
+    body = (await req.json()) as Record<string, unknown>;
+  } catch {
+    body = {};
+  }
+  const action = typeof body.action === 'string' ? body.action : 'ingest';
+
+  const supabaseUrl = Deno.env.get('SUPABASE_URL');
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!supabaseUrl || !serviceKey) {
+    return json({ error: 'SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set' }, 500);
+  }
+  const supabase = createClient(supabaseUrl, serviceKey);
 
   try {
-    const supabaseUrl = Deno.env.get('SUPABASE_URL');
-    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-    if (!supabaseUrl || !serviceKey) {
-      return new Response(
-        JSON.stringify({ error: 'SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set' }),
-        { status: 500, headers: { ...cors, 'Content-Type': 'application/json' } },
-      );
+    if (action === 'resolve-luma') {
+      const url = typeof body.url === 'string' ? body.url : '';
+      return json(await resolveLuma(url));
     }
 
-    const supabase = createClient(supabaseUrl, serviceKey);
+    if (action === 'sync-luma-calendar') {
+      const id = typeof body.calendar_api_id === 'string' ? body.calendar_api_id : '';
+      if (!id.startsWith('cal-')) return json({ error: 'calendar_api_id is required' }, 400);
+      const n = await upsert(supabase, await fetchLumaCalendar(id));
+      return json({ ingested: { luma: n } });
+    }
 
-    // Upsert one source's rows, keyed on the (source, source_id) unique index so
-    // re-running updates existing events rather than duplicating them.
-    async function upsert(rows: EventRow[]): Promise<number> {
-      if (!rows.length) return 0;
-      const { error } = await supabase
+    if (action === 'import') {
+      const url = typeof body.url === 'string' ? body.url.trim() : '';
+      if (!url) return json({ error: 'url is required' }, 400);
+      const rows = await importFromUrl(url);
+      await upsert(supabase, rows);
+      const ids = rows.map((r) => r.source_id);
+      const { data: saved } = await supabase
         .from('events')
-        .upsert(rows, { onConflict: 'source,source_id', ignoreDuplicates: false });
-      if (error) throw new Error(error.message);
-      return rows.length;
+        .select('id, source, source_id, title, url')
+        .in('source_id', ids);
+      return json({ imported: rows.length, events: saved ?? rows });
     }
 
-    // Each source runs independently — one failing source never kills the other.
+    const errors: string[] = [];
+    const ingested: Record<string, number | null> = {
+      luma: null,
+      eventbrite: null,
+      luma_unofficial: null,
+      discovery: null,
+      calendars: null,
+    };
+
     try {
       const token = Deno.env.get('EVENTBRITE_TOKEN');
       const orgId = Deno.env.get('EVENTBRITE_ORG_ID');
       if (!token || !orgId) {
         errors.push('eventbrite: skipped (EVENTBRITE_TOKEN / EVENTBRITE_ORG_ID not set)');
       } else {
-        ingested.eventbrite = await upsert(await fetchEventbrite());
+        ingested.eventbrite = await upsert(supabase, await fetchEventbrite());
       }
     } catch (e) {
       errors.push(`eventbrite: ${e instanceof Error ? e.message : 'unknown'}`);
@@ -231,29 +578,40 @@ Deno.serve(async (req: Request) => {
       if (!Deno.env.get('LUMA_API_KEY')) {
         errors.push('luma: skipped (LUMA_API_KEY not set)');
       } else {
-        ingested.luma = await upsert(await fetchLuma());
+        ingested.luma = await upsert(supabase, await fetchLumaOfficial());
       }
     } catch (e) {
       errors.push(`luma: ${e instanceof Error ? e.message : 'unknown'}`);
     }
 
     try {
+      ingested.luma_unofficial = await upsert(supabase, await fetchUnofficialLuma());
+    } catch (e) {
+      errors.push(`luma-unofficial: ${e instanceof Error ? e.message : 'unknown'}`);
+    }
+
+    try {
       if (!Deno.env.get('EVENTS_API_KEY')) {
         errors.push('discovery: skipped (EVENTS_API_KEY not set)');
       } else {
-        ingested.discovery = await upsert(await fetchDiscovery());
+        ingested.discovery = await upsert(supabase, await fetchDiscovery());
       }
     } catch (e) {
       errors.push(`discovery: ${e instanceof Error ? e.message : 'unknown'}`);
     }
 
-    return new Response(JSON.stringify({ ingested, errors }), {
-      headers: { ...cors, 'Content-Type': 'application/json' },
-    });
+    try {
+      const connected = await fetchConnectedCalendars(supabase);
+      errors.push(...connected.errors);
+      ingested.calendars = await upsert(supabase, connected.rows);
+    } catch (e) {
+      errors.push(`calendars: ${e instanceof Error ? e.message : 'unknown'}`);
+    }
+
+    return json({ ingested, errors });
   } catch (e) {
-    return new Response(
-      JSON.stringify({ error: e instanceof Error ? e.message : 'unknown', ingested, errors }),
-      { status: 500, headers: { ...cors, 'Content-Type': 'application/json' } },
-    );
+    const message = e instanceof Error ? e.message : 'unknown';
+    const clientAction = action === 'resolve-luma' || action === 'import' || action === 'sync-luma-calendar';
+    return json({ error: message }, clientAction ? 400 : 500);
   }
 });

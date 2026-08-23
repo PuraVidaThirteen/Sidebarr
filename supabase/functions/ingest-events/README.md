@@ -1,44 +1,61 @@
 # ingest-events
 
-Supabase Edge Function (Deno) that ingests networking events from **Luma** and
-**Eventbrite** into the app's Postgres `events` table.
+Supabase Edge Function (Deno) that fills the `events` table from several
+layers — because Luma and Eventbrite official APIs only list events **you own**.
 
-On each POST it fetches events from whichever sources are configured, maps them
-to `events` rows, and **upserts** them using the table's `unique (source,
-source_id)` constraint (`onConflict: 'source,source_id'`). Re-running updates
-existing events instead of creating duplicates. It writes with the service-role
-client, so it bypasses RLS.
+On a scheduled POST (`{}` or `{ "action": "ingest" }`) it upserts from:
 
-Response summary:
+1. **Official Eventbrite / Luma** — your org / your calendar (needs secrets)
+2. **Unofficial Luma discover** — public `api.luma.com` JSON (tech + AI per city, no key)
+3. **Discovery aggregator** — RapidAPI Google Events, **networking-keyword filtered**
+4. **Host-connected calendars** — rows in `event_calendars` (public Luma calendar or Eventbrite org)
+
+Re-running updates existing rows (`unique (source, source_id)`). Writes with the
+service-role client (bypasses RLS).
+
+The app also calls:
+
+| `action` | Body | Result |
+|---|---|---|
+| `import` | `{ url }` | Paste a Luma/Eventbrite event (or calendar) URL |
+| `resolve-luma` | `{ url }` | Classify a Luma URL as event vs calendar |
+| `sync-luma-calendar` | `{ calendar_api_id }` | Pull upcoming events from one connected Luma calendar |
+
+Response summary (ingest):
 
 ```json
-{ "ingested": { "luma": 12, "eventbrite": 4 }, "errors": [] }
+{ "ingested": { "luma": 12, "eventbrite": 4, "luma_unofficial": 40, "discovery": 8, "calendars": 3 }, "errors": [] }
 ```
 
-A value of `null` for a source means it was skipped (secrets not set). Any
-per-source failure is captured in `errors` without failing the whole run.
+`null` means that source was skipped (secret not set). Per-source failures land
+in `errors` without failing the whole run.
 
-The app's **Events** tab already reads directly from the `events` table, so
-ingested events show up automatically — no app change required.
+Apply `db/events-layered.sql` so native create, URL import, and connected
+calendars have the columns/policies they need.
 
-## Required secrets
+## Secrets
 
-`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are injected automatically into
-every edge function — you do **not** set these yourself. You do need:
+`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are injected automatically.
 
-| Secret               | Purpose                          | Where to get it |
-| -------------------- | -------------------------------- | --------------- |
-| `EVENTBRITE_TOKEN`   | Eventbrite private OAuth token   | Eventbrite → Account Settings → Developer Links → API Keys (use the **private token**): https://www.eventbrite.com/account-settings/apps |
-| `EVENTBRITE_ORG_ID`  | Your Eventbrite organization id  | Same page (Organizations), or `GET /v3/users/me/organizations/` with the token |
-| `LUMA_API_KEY`       | Luma public API key (Luma Plus)  | Luma calendar → Settings → Options → API |
+| Secret / env         | Purpose | Required? |
+| -------------------- | ------- | --------- |
+| `EVENTBRITE_TOKEN`   | Eventbrite private token (your org, or URL import fallback) | only for official Eventbrite |
+| `EVENTBRITE_ORG_ID`  | Your Eventbrite organization id | only for official Eventbrite |
+| `LUMA_API_KEY`       | Luma Plus calendar key | only for *your* Luma calendar |
+| `EVENTS_API_KEY`     | RapidAPI key for Real-Time Events Search | only for the Google aggregator |
+| `LUMA_CITIES`        | Place slugs, default `sf,nyc,austin,london` | no |
+| `LUMA_CATEGORIES`    | Discover categories, default `tech,ai` | no |
+| `LUMA_UNOFFICIAL`    | Set to `0` to disable unofficial Luma | no |
+| `EVENTS_CITIES`      | Aggregator cities | no |
+| `EVENTS_QUERY`       | Aggregator keywords (default `networking meetup`) | no |
 
-If a source's secrets are missing, that source is skipped (not an error) and
-reported as `null` in the summary. So you can run with just one provider set.
-
-> **Eventbrite note:** the public event *search* API is deprecated. This
-> function uses the supported organization-events endpoint
-> (`/v3/organizations/{org}/events/?status=live`), which lists events your token's
-> organization owns.
+> **Eventbrite:** the public search API was shut down in 2019. Official ingest
+> only lists events the token's organization owns. Members paste public event
+> URLs or connect their own org token instead.
+>
+> **Unofficial Luma:** uses the same unauthenticated JSON endpoint as luma.com
+> (`/discover/get-paginated-events`). It can change or start requiring auth
+> without notice. Turn it off with `LUMA_UNOFFICIAL=0`.
 
 ## Deploy
 

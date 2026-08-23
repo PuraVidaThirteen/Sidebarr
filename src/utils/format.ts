@@ -6,7 +6,7 @@ export function formatEventDate(iso: string): string {
   return `${day} · ${time}`;
 }
 
-/** Compact relative day label: Today / Tomorrow / weekday. */
+/** Compact relative day label: Today / Tomorrow / Yesterday / weekday. */
 export function relativeDay(iso: string): string {
   const d = new Date(iso);
   const now = new Date();
@@ -14,6 +14,8 @@ export function relativeDay(iso: string): string {
   const days = Math.round((startOf(d) - startOf(now)) / 86_400_000);
   if (days === 0) return 'Today';
   if (days === 1) return 'Tomorrow';
+  if (days === -1) return 'Yesterday';
+  if (days < 0) return 'Ended';
   if (days > 1 && days < 7) return d.toLocaleDateString(undefined, { weekday: 'long' });
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
@@ -35,4 +37,29 @@ export function timeAgo(iso: string): string {
   const days = Math.floor(hrs / 24);
   if (days < 7) return `${days}d`;
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+/** Past events stay visible (grayed) for this long, then drop off lists. */
+export const EVENT_GRACE_MS = 2 * 24 * 60 * 60 * 1000;
+
+export function isEventPast(iso: string, now = Date.now()): boolean {
+  const t = new Date(iso).getTime();
+  return Number.isFinite(t) && t < now;
+}
+
+/** True once the start time is more than two days ago — hide from feeds. */
+export function isEventExpired(iso: string, now = Date.now()): boolean {
+  const t = new Date(iso).getTime();
+  return Number.isFinite(t) && now > t + EVENT_GRACE_MS;
+}
+
+export function visibleEvents<T extends { startsAt: string }>(events: T[], now = Date.now()): T[] {
+  return events
+    .filter((e) => !isEventExpired(e.startsAt, now))
+    .sort((a, b) => {
+      const ap = isEventPast(a.startsAt, now);
+      const bp = isEventPast(b.startsAt, now);
+      if (ap !== bp) return ap ? 1 : -1;
+      return a.startsAt.localeCompare(b.startsAt);
+    });
 }

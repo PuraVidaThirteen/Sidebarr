@@ -72,7 +72,12 @@ if (url && key && problems.length === 0) {
   // user, so the anon key correctly sees zero rows — an empty 200 means the
   // table exists and RLS is on (all good). A 404 means the migration is unapplied.
   console.log('\n4. Feature tables (schema presence)');
-  const schemaTables = [{ table: 'feed_algorithms', apply: 'db/feed-algorithms.sql' }];
+  const schemaTables = [
+    { table: 'feed_posts', apply: 'db/feed.sql' },
+    { table: 'feed_reactions', apply: 'db/feed-reactions.sql' },
+    { table: 'feed_algorithms', apply: 'db/feed-algorithms.sql' },
+    { table: 'event_calendars', apply: 'db/events-layered.sql' },
+  ];
   for (const { table, apply } of schemaTables) {
     try {
       const res = await fetch(`${url}/rest/v1/${table}?select=id&limit=1`, { headers });

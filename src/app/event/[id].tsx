@@ -14,7 +14,7 @@ import { Tag } from '@/components/ui/tag';
 import { AppText } from '@/components/ui/text';
 import { Fill, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import type { NetworkEvent } from '@/data/types';
-import { formatEventDate } from '@/utils/format';
+import { formatEventDate, isEventPast } from '@/utils/format';
 import { useTheme } from '@/hooks/use-theme';
 import { getEventById } from '@/services/data/events';
 
@@ -81,12 +81,13 @@ export default function EventDetail() {
   }
 
   const extra = Math.max(0, event.attendeeCount - event.attendeeAvatars.length);
+  const past = isEventPast(event.startsAt);
 
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         <View style={styles.coverWrap}>
-          <Image source={{ uri: event.cover }} style={styles.cover} contentFit="cover" transition={200} />
+          <Image source={{ uri: event.cover }} style={[styles.cover, past && { opacity: 0.55 }]} contentFit="cover" transition={200} />
           <LinearGradient colors={['rgba(0,0,0,0.35)', 'transparent', 'rgba(0,0,0,0.35)']} style={StyleSheet.absoluteFill} />
           <SafeAreaView edges={['top']} style={styles.navBar}>
             <Pressable onPress={() => router.back()} style={styles.navBtn} accessibilityLabel="Back">
@@ -161,11 +162,13 @@ export default function EventDetail() {
             {event.price}
           </AppText>
           <AppText variant="headline">
-            {event.url ? 'Register on the event page' : rsvped ? "You're going" : 'Reserve your spot'}
+            {past ? 'This event has ended' : event.url ? 'Register on the event page' : rsvped ? "You're going" : 'Reserve your spot'}
           </AppText>
         </View>
         <View style={styles.rsvpBtn}>
-          {event.url ? (
+          {past ? (
+            <Button label="Ended" variant="secondary" disabled />
+          ) : event.url ? (
             <Button
               label="View event"
               icon="open-outline"

@@ -1,5 +1,6 @@
--- Feed: Reddit-style text posts with upvotes, comments, and comment
--- notifications. Run once in the Supabase SQL editor. Safe to re-run.
+-- Feed: text posts with comments, plus a companion file
+-- `db/feed-reactions.sql` for like / fire / other emoji reactions.
+-- Run once in the Supabase SQL editor. Safe to re-run.
 
 create extension if not exists "uuid-ossp";
 
