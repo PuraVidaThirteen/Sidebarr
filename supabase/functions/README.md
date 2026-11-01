@@ -36,6 +36,35 @@ Then restart the app (or just reopen Discover). When the agent is live, the
 Discover banner reads **"AI ranked N people…"** and the match scores/reasons come
 from OpenAI; otherwise it reads "We found N people…" (heuristic).
 
+## `book-session` — $75 expert session
+
+The asker pays **$75**. The expert is owed **$60**. Gather keeps **$15**, and Stripe's card fee comes out of that $15. Apple Pay and Google Pay are wallets on the Stripe Checkout page, not a separate payment system.
+
+Use a **new** Stripe account. Do not reuse a key from another project.
+
+```bash
+# 1. Create the account at https://dashboard.stripe.com/register
+# 2. Developers → API keys → Secret key (start in test mode)
+supabase secrets set STRIPE_SECRET_KEY=sk_test_...
+
+# 3. In that same account: Settings → Payment methods → turn on Apple Pay and Google Pay
+# 4. Deploy. JWT is checked inside the function; the return page is public.
+supabase functions deploy book-session --no-verify-jwt --use-api
+```
+
+Run `db/expert-payments.sql` in the SQL editor. When an expert has finished Stripe Connect, insert their `acct_...` id into `expert_stripe_accounts`. Until then the $75 lands in Gather's balance and $60 of it is owed to the expert.
+
+## `gathering-agent` — natural-language gatherings
+
+Turns a host's plain-language ask ("small dinner Thursday with 4 fintech
+founders in SF") into a structured gathering. The app always parses locally
+first; this function is an optional upgrade. Same `OPENAI_API_KEY` as match-agent.
+
+```bash
+# --use-api skips local Docker bundling (avoids a CLI eszip ENOENT bug)
+supabase functions deploy gathering-agent --use-api
+```
+
 ### Cost & model
 
 Defaults to **`gpt-4o-mini`** (inexpensive and fast) and uses structured output

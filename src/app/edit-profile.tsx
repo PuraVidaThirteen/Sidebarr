@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ExperienceEditor } from '@/components/profile/experience-editor';
 import { AvatarPicker } from '@/components/ui/avatar-picker';
 import { Button } from '@/components/ui/button';
 import { CompanyField } from '@/components/ui/company-field';
@@ -15,6 +16,15 @@ import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import { INTEREST_POOL, NETWORKING_GOALS } from '@/data/mock';
 import { useTheme } from '@/hooks/use-theme';
+import {
+  draftsFromExperience,
+  MAX_EXPERTISE,
+  normalizeExpertise,
+  normalizeLinkedinUrl,
+  parseExperienceDrafts,
+  type ExperienceDraft,
+} from '@/services/profile/outline';
+import { DEFAULT_EVENT_RADIUS_MILES, parseEventRadius } from '@/utils/geo';
 
 export default function EditProfile() {
   const theme = useTheme();
@@ -25,8 +35,13 @@ export default function EditProfile() {
   const [headline, setHeadline] = useState(user?.headline ?? '');
   const [company, setCompany] = useState(user?.company ?? '');
   const [location, setLocation] = useState(user?.location ?? '');
+  const [radius, setRadius] = useState(String(user?.eventRadius ?? DEFAULT_EVENT_RADIUS_MILES));
   const [interests, setInterests] = useState<string[]>(user?.interests ?? []);
+  const [expertise, setExpertise] = useState<string[]>(user?.expertise ?? []);
+  const [linkedin, setLinkedin] = useState(user?.linkedinUrl ?? '');
+  const [roles, setRoles] = useState<ExperienceDraft[]>(() => draftsFromExperience(user?.experience ?? []));
   const [networkingFor, setNetworkingFor] = useState<string[]>(user?.networkingFor ?? []);
+  const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   if (!user) return <Redirect href="/(auth)/welcome" />;
@@ -35,16 +50,37 @@ export default function EditProfile() {
     setInterests((prev) => (prev.includes(label) ? prev.filter((x) => x !== label) : [...prev, label]));
   const toggleGoal = (label: string) =>
     setNetworkingFor((prev) => (prev.includes(label) ? prev.filter((x) => x !== label) : [...prev, label]));
+  const toggleExpertise = (label: string) =>
+    setExpertise((prev) => {
+      if (prev.includes(label)) return prev.filter((x) => x !== label);
+      if (prev.length >= MAX_EXPERTISE) return prev;
+      return [...prev, label];
+    });
 
   const save = () => {
     if (!name.trim() || saving) return;
+    const experience = parseExperienceDrafts(roles);
+    if (experience.error) {
+      setFormError(experience.error);
+      return;
+    }
+    const link = normalizeLinkedinUrl(linkedin);
+    if (link.error) {
+      setFormError(link.error);
+      return;
+    }
+    setFormError(null);
     setSaving(true);
     updateUser({
       name: name.trim(),
       headline: headline.trim(),
       company: company.trim() || undefined,
       location: location.trim() || undefined,
+      eventRadius: parseEventRadius(radius),
       interests,
+      expertise: normalizeExpertise(expertise),
+      experience: experience.entries,
+      linkedinUrl: link.url,
       networkingFor,
     });
     router.back();
@@ -70,6 +106,39 @@ export default function EditProfile() {
             <TextField label="Headline" icon="briefcase-outline" placeholder="Founder & Product Lead" value={headline} onChangeText={setHeadline} />
             <CompanyField value={company} onChange={setCompany} />
             <LocationField value={location} onChange={setLocation} />
+            <TextField
+              label="Event radius (miles)"
+              icon="navigate-outline"
+              placeholder="30"
+              keyboardType="number-pad"
+              value={radius}
+              onChangeText={setRadius}
+              hint="In-person events farther than this from your location are hidden. Virtual events always show."
+            />
+            <TextField
+              label="LinkedIn profile (optional)"
+              icon="logo-linkedin"
+              placeholder="linkedin.com/in/your-name"
+              autoCapitalize="none"
+              autoCorrect={false}
+              value={linkedin}
+              onChangeText={setLinkedin}
+              hint="A link to the long version. Sidebarr keeps the short one here."
+            />
+          </View>
+
+          <ExperienceEditor drafts={roles} onChange={setRoles} />
+
+          <AppText variant="subhead" tone="secondary" style={styles.interestsLabel}>
+            Expertise
+          </AppText>
+          <AppText variant="footnote" tone="tertiary" style={styles.sectionHint}>
+            What people can ask you about. Choose up to six. This stays separate from the interests you want to meet around.
+          </AppText>
+          <View style={styles.interests}>
+            {INTEREST_POOL.map((label) => (
+              <Tag key={label} label={label} selected={expertise.includes(label)} onPress={() => toggleExpertise(label)} />
+            ))}
           </View>
 
           <AppText variant="subhead" tone="secondary" style={styles.interestsLabel}>
@@ -95,6 +164,11 @@ export default function EditProfile() {
         </ScrollView>
 
         <View style={styles.footer}>
+          {formError ? (
+            <AppText variant="footnote" color={theme.accent} style={styles.formError}>
+              {formError}
+            </AppText>
+          ) : null}
           <Button label="Save changes" icon="checkmark" loading={saving} disabled={!name.trim()} onPress={save} />
         </View>
       </KeyboardAvoidingView>
@@ -113,5 +187,6 @@ const styles = StyleSheet.create({
   interestsLabel: { marginTop: Spacing.xxl, marginBottom: Spacing.sm, marginLeft: 2 },
   sectionHint: { marginBottom: Spacing.md, marginLeft: 2 },
   interests: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  footer: { paddingBottom: Spacing.lg, paddingTop: Spacing.sm },
+  footer: { paddingBottom: Spacing.lg, paddingTop: Spacing.sm, gap: Spacing.sm },
+  formError: { marginLeft: 2 },
 });

@@ -6,6 +6,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConnectIntroModal } from '@/components/connect-intro-modal';
+import { OutlineSections } from '@/components/profile/outline';
 import { PersonRelevanceRadar } from '@/components/network/person-relevance-radar';
 import { MatchBadge } from '@/components/person-card';
 import { Avatar } from '@/components/ui/avatar';
@@ -155,6 +156,12 @@ export default function PersonDetail() {
               <PersonRelevanceRadar score={relevance} color={theme.primary} />
             </Card>
           ) : null}
+
+          <OutlineSections
+            experience={person.experience ?? []}
+            expertise={person.expertise ?? []}
+            linkedinUrl={person.linkedinUrl}
+          />
 
           <View style={styles.section}>
             <AppText variant="headline" style={styles.sectionTitle}>

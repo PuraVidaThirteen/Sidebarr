@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Redirect, useRouter } from 'expo-router';
+import { type Href, Redirect, useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -49,6 +49,17 @@ export default function PrivacySettings() {
         <AppText variant="footnote" tone="tertiary" style={styles.note}>
           Your existing connections always keep access to your profile.
         </AppText>
+
+        <Pressable onPress={() => router.push('/legal/privacy' as Href)} hitSlop={8}>
+          <AppText variant="footnote" tone="primary">
+            Read the full Privacy Policy
+          </AppText>
+        </Pressable>
+        <Pressable onPress={() => router.push('/legal/terms' as Href)} hitSlop={8}>
+          <AppText variant="footnote" tone="primary">
+            Terms of Service
+          </AppText>
+        </Pressable>
       </View>
     </SafeAreaView>
   );

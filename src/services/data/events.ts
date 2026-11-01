@@ -5,7 +5,7 @@ import { supabase } from '@/services/supabase/client';
 import { EVENT_GRACE_MS, visibleEvents } from '@/utils/format';
 
 const EVENT_SELECT =
-  'id, source, title, host, cover_url, starts_at, venue, city, format, price, tags, url, event_attendees(profiles(avatar_url))';
+  'id, source, title, host, cover_url, starts_at, venue, city, format, price, tags, url, event_attendees(profile_id, profiles(avatar_url))';
 
 const SOURCES: EventSource[] = ['luma', 'eventbrite', 'network', 'discovery'];
 
@@ -22,14 +22,14 @@ type EventRow = {
   price: string | null;
   tags: string[] | null;
   url: string | null;
-  event_attendees: { profiles: { avatar_url: string | null } | null }[] | null;
+  event_attendees: { profile_id: string; profiles: { avatar_url: string | null } | null }[] | null;
 };
 
 function asSource(raw: string): EventSource {
   return SOURCES.includes(raw as EventSource) ? (raw as EventSource) : 'discovery';
 }
 
-function rowToEvent(row: EventRow): NetworkEvent {
+function rowToEvent(row: EventRow, me: string | null): NetworkEvent {
   const attendees = row.event_attendees ?? [];
   const avatars = attendees.map((a) => a.profiles?.avatar_url).filter((u): u is string => !!u);
   return {
@@ -48,6 +48,7 @@ function rowToEvent(row: EventRow): NetworkEvent {
     tags: row.tags ?? [],
     url: row.url ?? undefined,
     goingFriends: 0,
+    attending: !!me && attendees.some((a) => a.profile_id === me),
   };
 }
 
@@ -89,9 +90,14 @@ async function ensureOwnProfile(me: string, name?: string): Promise<void> {
 // ---- Mock store (no backend) ----------------------------------------------
 const mockExtra: NetworkEvent[] = [];
 const mockCalendars: EventCalendar[] = [];
+const mockGoingIds = new Set<string>(EVENTS.filter((e) => e.attending).map((e) => e.id));
+
+function withMockGoing(event: NetworkEvent): NetworkEvent {
+  return { ...event, attending: mockGoingIds.has(event.id) };
+}
 
 function allMock(): NetworkEvent[] {
-  return visibleEvents([...mockExtra, ...EVENTS]);
+  return visibleEvents([...mockExtra, ...EVENTS].map(withMockGoing));
 }
 
 /** Upcoming events, plus those that ended within the last two days. */
@@ -106,7 +112,8 @@ export async function getEvents(): Promise<NetworkEvent[]> {
     .order('starts_at', { ascending: true });
 
   if (error) throw error;
-  return visibleEvents((data as unknown as EventRow[]).map(rowToEvent));
+  const me = await uid();
+  return visibleEvents((data as unknown as EventRow[]).map((row) => rowToEvent(row, me)));
 }
 
 /** A single event by id. Reads Supabase when configured; mock fallback. */
@@ -115,7 +122,8 @@ export async function getEventById(id: string): Promise<NetworkEvent | null> {
 
   const { data, error } = await supabase.from('events').select(EVENT_SELECT).eq('id', id).maybeSingle();
   if (error || !data) return eventById(id) ?? null;
-  return rowToEvent(data as unknown as EventRow);
+  const me = await uid();
+  return rowToEvent(data as unknown as EventRow, me);
 }
 
 export type CreateEventInput = {
@@ -131,7 +139,7 @@ export type CreateEventInput = {
 
 /** Native Network event. Mock-fallback when Supabase is not configured. */
 export async function createEvent(input: CreateEventInput, authorName?: string): Promise<NetworkEvent> {
-  const tags = [...new Set(['Network', ...inferFocusTags({ title: input.title, host: input.host, tags: [] })])];
+  const tags = [...new Set(['Sidebarr', ...inferFocusTags({ title: input.title, host: input.host, tags: [] })])];
   const event: NetworkEvent = {
     id: `local-${Date.now()}`,
     title: input.title.trim(),
@@ -147,10 +155,12 @@ export async function createEvent(input: CreateEventInput, authorName?: string):
     attendeeAvatars: [],
     tags,
     goingFriends: 0,
+    attending: true,
     url: input.url?.trim() || undefined,
   };
 
   if (!supabase) {
+    mockGoingIds.add(event.id);
     mockExtra.unshift(event);
     return event;
   }
@@ -179,9 +189,32 @@ export async function createEvent(input: CreateEventInput, authorName?: string):
     .single();
 
   if (error) throw new Error(eventError(error));
-  const created = rowToEvent(data as unknown as EventRow);
+  const created = rowToEvent(data as unknown as EventRow, me);
   await supabase.from('event_attendees').insert({ event_id: created.id, profile_id: me, status: 'going' });
-  return { ...created, attendeeCount: Math.max(1, created.attendeeCount) };
+  return { ...created, attendeeCount: Math.max(1, created.attendeeCount), attending: true };
+}
+
+/** Mark the current viewer as going / not going. */
+export async function setGoing(eventId: string, going: boolean): Promise<void> {
+  if (!supabase) {
+    if (going) mockGoingIds.add(eventId);
+    else mockGoingIds.delete(eventId);
+    const extra = mockExtra.find((e) => e.id === eventId);
+    if (extra) extra.attending = going;
+    return;
+  }
+
+  const me = await uid();
+  if (!me) throw new Error('Sign in to RSVP.');
+  if (going) {
+    const { error } = await supabase
+      .from('event_attendees')
+      .upsert({ event_id: eventId, profile_id: me, status: 'going' }, { onConflict: 'event_id,profile_id' });
+    if (error) throw new Error(eventError(error));
+    return;
+  }
+  const { error } = await supabase.from('event_attendees').delete().eq('event_id', eventId).eq('profile_id', me);
+  if (error) throw new Error(eventError(error));
 }
 
 function invokeError(error: { message?: string } | null, fallback: string): string {

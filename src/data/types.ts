@@ -10,6 +10,16 @@ export type NotifPrefs = {
   events: boolean;
 };
 
+/** One chapter of work. `endYear` null means the role is current. */
+export type ExperienceEntry = {
+  id: string;
+  role: string;
+  organization: string;
+  startYear: number;
+  endYear: number | null;
+  summary: string;
+};
+
 export type User = {
   id: string;
   name: string;
@@ -20,12 +30,24 @@ export type User = {
   company?: string;
   location?: string;
   interests: string[];
+  /** Subjects this person can be asked about. Same catalog as interests. */
+  expertise?: string[];
+  /** A short work history, newest first. At most four. */
+  experience?: ExperienceEntry[];
+  /** Public LinkedIn profile, when they added one. */
+  linkedinUrl?: string | null;
   /** What the user is networking for (goal tags) — shown as badges. Backed by
    * the `open_to` profile column, same signal as Person.openTo. */
   networkingFor?: string[];
   /** Whether the profile appears in others' Discover feed. Defaults true. */
   discoverable?: boolean;
   notifPrefs?: NotifPrefs;
+  /** Miles from `location`. In-person events farther away are hidden. Default 30. */
+  eventRadius?: number;
+  /** Set when setup is finished. Null until a new account completes onboarding. */
+  onboardedAt?: string | null;
+  /** True only for a brand-new account that still needs setup. Returning accounts are false. */
+  setupRequired?: boolean;
 };
 
 export const DEFAULT_NOTIF_PREFS: NotifPrefs = {
@@ -46,6 +68,9 @@ export type Person = {
   /** Short reason the match engine surfaced them. */
   matchReason: string;
   interests: string[];
+  expertise?: string[];
+  experience?: ExperienceEntry[];
+  linkedinUrl?: string | null;
   mutualConnections: number;
   openTo: string[];
 };
@@ -77,6 +102,8 @@ export type NetworkEvent = {
   attendeeAvatars: string[];
   tags: string[];
   goingFriends: number;
+  /** True when the current viewer has RSVP'd / is going. */
+  attending?: boolean;
   /** External register / details link (discovery + Luma/Eventbrite events). */
   url?: string;
 };
@@ -119,6 +146,31 @@ export type RelevanceScore = {
   /** 0–100 weighted over the live axes only. */
   overall: number;
   axes: RelevanceAxis[];
+};
+
+/**
+ * A gathering assembled from a natural-language ask: who, when, where, and
+ * a shortlist of people. Private by default — it lives as a Network event
+ * plus a group thread, not a public listing.
+ */
+export type GatheringIntent = {
+  ask: string;
+  title: string;
+  vibe: string;
+  startsAt: string | null;
+  whenLabel: string;
+  venue: string;
+  city: string;
+  format: EventFormat;
+  size: number;
+  interests: string[];
+  openTo: string[];
+  roles: string[];
+};
+
+export type GatheringDraft = GatheringIntent & {
+  guests: Person[];
+  alternates: Person[];
 };
 
 /** A multi-person group chat (e.g. "let's all go to this event"). */
@@ -190,4 +242,54 @@ export type Connection = {
   /** Where you two met / how you connected. */
   context: string;
   lastActivity: string;
+};
+
+/** Admitted per subject (an interest or role), never as a global badge. */
+export type ExpertClaimStatus = 'pending' | 'admitted';
+
+export type ExpertClaim = {
+  id: string;
+  userId: string;
+  name: string;
+  headline: string;
+  avatar?: string | null;
+  subject: string;
+  /** Short "I have done this" statement. */
+  claim: string;
+  status: ExpertClaimStatus;
+  createdAt: string;
+};
+
+/** A specific problem inside one subject constellation. */
+export type ExpertProblem = {
+  id: string;
+  subject: string;
+  title: string;
+  statement: string;
+  authorId: string;
+  authorName: string;
+  createdAt: string;
+};
+
+/** One diagnosis from an admitted expert. One reply per expert per problem. */
+export type ExpertReply = {
+  id: string;
+  problemId: string;
+  expertId: string;
+  name: string;
+  headline: string;
+  avatar?: string | null;
+  body: string;
+  createdAt: string;
+};
+
+/** A booked working session. The answer stays free; this is the paid step. */
+export type ExpertBooking = {
+  id: string;
+  problemId: string;
+  replyId: string;
+  expertId: string;
+  expertName: string;
+  askerId: string;
+  createdAt: string;
 };

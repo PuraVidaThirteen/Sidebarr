@@ -4,21 +4,24 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { OutlineSections } from '@/components/profile/outline';
 import { Avatar } from '@/components/ui/avatar';
 import { Card } from '@/components/ui/card';
 import { Tag } from '@/components/ui/tag';
 import { AppText } from '@/components/ui/text';
+import { LEGAL_CONTACT_EMAIL } from '@/constants/legal';
 import { Fill, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import type { AuthProviderId } from '@/data/types';
 import { useTheme } from '@/hooks/use-theme';
+import { DEFAULT_EVENT_RADIUS_MILES } from '@/utils/geo';
 
 const PROVIDER_META: Record<AuthProviderId, { icon: keyof typeof Ionicons.glyphMap; label: string }> = {
   google: { icon: 'logo-google', label: 'Google' },
   linkedin: { icon: 'logo-linkedin', label: 'LinkedIn' },
   github: { icon: 'logo-github', label: 'GitHub' },
   apple: { icon: 'logo-apple', label: 'Apple' },
-  email: { icon: 'mail', label: 'email' },
+  email: { icon: 'mail', label: 'Email' },
 };
 
 function Row({
@@ -62,12 +65,12 @@ export default function Profile() {
   const router = useRouter();
   const { user, signOut } = useAuth();
   if (!user) return null;
-  const provider = PROVIDER_META[user.provider];
+  const provider = PROVIDER_META[user.provider] ?? PROVIDER_META.email;
 
   const editProfile = () => router.push('/edit-profile' as Href);
   const openSupport = () => {
-    Linking.openURL('mailto:support@networkapp.io?subject=Network%20support').catch(() =>
-      Alert.alert('Help & support', 'Email us at support@networkapp.io', [{ text: 'OK' }]),
+    Linking.openURL(`mailto:${LEGAL_CONTACT_EMAIL}?subject=Sidebarr%20support`).catch(() =>
+      Alert.alert('Help & support', `Email us at ${LEGAL_CONTACT_EMAIL}`, [{ text: 'OK' }]),
     );
   };
 
@@ -76,7 +79,7 @@ export default function Profile() {
       signOut();
       return;
     }
-    Alert.alert('Sign out', 'Are you sure you want to sign out of Network?', [
+    Alert.alert('Sign out', 'Are you sure you want to sign out of Sidebarr?', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Sign out', style: 'destructive', onPress: () => signOut() },
     ]);
@@ -130,6 +133,12 @@ export default function Profile() {
                   </AppText>
                 </View>
               ) : null}
+              <View style={styles.metaItem}>
+                <Ionicons name="navigate-outline" size={14} color={theme.textTertiary} />
+                <AppText variant="footnote" tone="tertiary">
+                  {user.eventRadius ?? DEFAULT_EVENT_RADIUS_MILES} mi
+                </AppText>
+              </View>
             </View>
 
             <View style={[styles.providerPill, { backgroundColor: theme.surfaceSunken }]}>
@@ -139,6 +148,13 @@ export default function Profile() {
               </AppText>
             </View>
           </View>
+
+          <OutlineSections
+            experience={user.experience ?? []}
+            expertise={user.expertise ?? []}
+            linkedinUrl={user.linkedinUrl}
+            onEdit={editProfile}
+          />
 
           <Card padded style={styles.section}>
             <View style={styles.interestsHeader}>
@@ -192,6 +208,7 @@ export default function Profile() {
             <Row
               icon="calendar-outline"
               label="Event calendars"
+              value={`${user.eventRadius ?? DEFAULT_EVENT_RADIUS_MILES} mi`}
               onPress={() => router.push('/connect-calendar' as Href)}
             />
             <View style={[styles.rowDivider, { backgroundColor: theme.border }]} />
@@ -211,13 +228,25 @@ export default function Profile() {
           </Card>
 
           <Card padded style={[styles.section, styles.settings]}>
+            <Row
+              icon="document-text-outline"
+              label="Terms of Service"
+              onPress={() => router.push('/legal/terms' as Href)}
+            />
+            <View style={[styles.rowDivider, { backgroundColor: theme.border }]} />
+            <Row
+              icon="lock-closed-outline"
+              label="Privacy Policy"
+              onPress={() => router.push('/legal/privacy' as Href)}
+            />
+            <View style={[styles.rowDivider, { backgroundColor: theme.border }]} />
             <Row icon="help-circle-outline" label="Help & support" onPress={openSupport} />
             <View style={[styles.rowDivider, { backgroundColor: theme.border }]} />
             <Row icon="log-out-outline" label="Sign out" danger onPress={confirmSignOut} />
           </Card>
 
           <AppText variant="caption" tone="tertiary" center style={styles.version}>
-            Network · v1.0.0
+            Sidebarr · v1.0.0
           </AppText>
         </View>
       </ScrollView>

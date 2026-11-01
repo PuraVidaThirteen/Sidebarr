@@ -130,7 +130,7 @@ export default function Messages() {
                 No messages yet
               </AppText>
               <AppText variant="footnote" tone="tertiary" center style={styles.emptySub}>
-                Start a conversation from someone&apos;s profile, or invite people to an event from the Network map.
+                Start a conversation from someone&apos;s profile, or invite people to an event in Sidebarr.
               </AppText>
             </View>
           )

@@ -60,7 +60,7 @@ const DROP_NOISE =
   /\b(concert|festival|tour dates|comedy|stand-?up|movie screening|nba|nfl|mlb|nhl|soccer|premier league|theatre|theater|rave|music festival|wrestling|circus)\b/i;
 
 const FOCUS_RULES: { label: string; aliases: string[]; keywords: string[] }[] = [
-  { label: 'AI / ML', aliases: ['ai / ml', 'ai/ml', 'ai', 'ml'], keywords: ['artificial intelligence', 'machine learning', 'deep learning', 'neural', 'generative ai', 'genai', 'openai', 'anthropic', 'copilot', ' llm', 'gpt'] },
+  { label: 'AI / ML', aliases: ['ai / ml', 'ai/ml', 'ai', 'a.i.', 'ml'], keywords: ['artificial intelligence', 'machine learning', 'deep learning', 'neural', 'generative ai', 'genai', 'openai', 'anthropic', 'chatgpt', 'claude', 'mistral', 'copilot', 'llm', 'gpt'] },
   { label: 'Fintech', aliases: ['fintech', 'finance'], keywords: ['fintech', 'finance', 'banking', 'payments'] },
   { label: 'Design', aliases: ['design', 'designers'], keywords: ['design', 'figma', 'ux ', ' ui'] },
   { label: 'Founders', aliases: ['founders', 'founder'], keywords: ['founder', 'startup', 'ceo', 'co-founder', 'cofounder'] },
@@ -77,6 +77,15 @@ const FOCUS_RULES: { label: string; aliases: string[]; keywords: string[] }[] = 
 ];
 const SOURCE_NOISE = new Set(['luma', 'eventbrite', 'networking', 'network', 'discovery']);
 
+function wordHit(blob: string, keyword: string): boolean {
+  const k = keyword.trim().toLowerCase();
+  if (k.length <= 4 || k.includes('.')) {
+    const token = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(?:^|[^a-z0-9])${token}(?:[^a-z0-9]|$)`, 'i').test(blob);
+  }
+  return blob.includes(k);
+}
+
 function inferFocusTags(title: string, host: string, tags: string[] = []): string[] {
   const stored = tags.filter((t) => !SOURCE_NOISE.has(t.trim().toLowerCase()));
   const blob = `${title} ${host} ${stored.join(' ')}`.toLowerCase();
@@ -84,7 +93,8 @@ function inferFocusTags(title: string, host: string, tags: string[] = []): strin
   for (const rule of FOCUS_RULES) {
     const hit =
       stored.some((t) => rule.aliases.includes(t.trim().toLowerCase()) || t.trim().toLowerCase() === rule.label.toLowerCase()) ||
-      rule.keywords.some((k) => blob.includes(k));
+      rule.keywords.some((k) => wordHit(blob, k)) ||
+      rule.aliases.some((a) => wordHit(blob, a));
     if (hit) found.push(rule.label);
   }
   return found;
@@ -455,7 +465,7 @@ async function importEventbrite(url: string): Promise<EventRow[]> {
       ];
     }
   }
-  const page = await fetch(url, { headers: { 'User-Agent': 'NetworkApp/1.0 (event-import)' } });
+  const page = await fetch(url, { headers: { 'User-Agent': 'Gather/1.0 (event-import)' } });
   if (!page.ok) throw new Error(`Could not open that Eventbrite page (${page.status}).`);
   const row = eventFromJsonLd(await page.text(), 'eventbrite', id, url);
   if (!row) throw new Error('Could not read that Eventbrite event. Try a public event page.');

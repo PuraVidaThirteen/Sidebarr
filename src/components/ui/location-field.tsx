@@ -15,6 +15,10 @@ type Props = {
   /** Called with the standardized, canonical location string. */
   onChange: (value: string) => void;
   placeholder?: string;
+  /** Override city search — e.g. `searchVenues` for a cafe/office/park. */
+  search?: (query: string, signal?: AbortSignal) => Promise<PlaceSuggestion[]>;
+  /** Fired when a suggestion is picked, with the full Photon result. */
+  onSelect?: (place: PlaceSuggestion) => void;
 };
 
 /**
@@ -22,7 +26,14 @@ type Props = {
  * (debounced) and show standardized suggestions; picking one stores the exact
  * canonical string so locations stay consistent across members.
  */
-export function LocationField({ label = 'Location', value, onChange, placeholder = 'Start typing a city' }: Props) {
+export function LocationField({
+  label = 'Location',
+  value,
+  onChange,
+  placeholder = 'Start typing a city',
+  search = searchPlaces,
+  onSelect,
+}: Props) {
   const theme = useTheme();
   const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
   const [loading, setLoading] = useState(false);
@@ -44,7 +55,7 @@ export function LocationField({ label = 'Location', value, onChange, placeholder
         return;
       }
       setLoading(true);
-      const results = await searchPlaces(q, controller.signal);
+      const results = await search(q, controller.signal);
       if (!controller.signal.aborted) {
         setSuggestions(results);
         setLoading(false);
@@ -55,11 +66,12 @@ export function LocationField({ label = 'Location', value, onChange, placeholder
       controller.abort();
       clearTimeout(t);
     };
-  }, [value]);
+  }, [value, search]);
 
-  const pick = (label: string) => {
+  const pick = (place: PlaceSuggestion) => {
     justPicked.current = true;
-    onChange(label);
+    onChange(place.name ?? place.label);
+    onSelect?.(place);
     setSuggestions([]);
     setOpen(false);
   };
@@ -94,7 +106,7 @@ export function LocationField({ label = 'Location', value, onChange, placeholder
             suggestions.map((s, i) => (
               <Pressable
                 key={s.id}
-                onPress={() => pick(s.label)}
+                onPress={() => pick(s)}
                 style={({ pressed }) => [
                   styles.row,
                   i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
@@ -102,9 +114,14 @@ export function LocationField({ label = 'Location', value, onChange, placeholder
                 ]}
                 accessibilityRole="button">
                 <Ionicons name="location-outline" size={16} color={theme.textTertiary} />
-                <AppText variant="callout" style={styles.rowText}>
-                  {s.label}
-                </AppText>
+                <View style={styles.rowText}>
+                  <AppText variant="callout">{s.name ?? s.label}</AppText>
+                  {s.name && s.city ? (
+                    <AppText variant="caption" tone="tertiary" numberOfLines={1}>
+                      {s.city}
+                    </AppText>
+                  ) : null}
+                </View>
               </Pressable>
             ))
           )}
@@ -124,5 +141,5 @@ const styles = StyleSheet.create({
   },
   loadingRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, padding: Spacing.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md },
-  rowText: { flex: 1 },
+  rowText: { flex: 1, gap: 1 },
 });

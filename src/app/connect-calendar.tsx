@@ -11,6 +11,8 @@ import { TextField } from '@/components/ui/text-field';
 import { AppText } from '@/components/ui/text';
 import { Radius, Spacing } from '@/constants/theme';
 import type { EventCalendar } from '@/data/types';
+import { DEFAULT_EVENT_RADIUS_MILES, parseEventRadius } from '@/utils/geo';
+import { useAuth } from '@/context/auth';
 import { useTheme } from '@/hooks/use-theme';
 import {
   connectEventbriteOrg,
@@ -35,6 +37,14 @@ export default function ConnectCalendar() {
   const [label, setLabel] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { user, updateUser } = useAuth();
+  const [radius, setRadius] = useState(String(user?.eventRadius ?? DEFAULT_EVENT_RADIUS_MILES));
+
+  const commitRadius = () => {
+    const next = parseEventRadius(radius);
+    setRadius(String(next));
+    if (user && next !== user.eventRadius) updateUser({ eventRadius: next });
+  };
 
   const reload = useCallback(() => {
     listEventCalendars().then(setCalendars).catch(() => {});
@@ -43,6 +53,10 @@ export default function ConnectCalendar() {
   useEffect(() => {
     reload();
   }, [reload]);
+
+  useEffect(() => {
+    if (user?.eventRadius != null) setRadius(String(user.eventRadius));
+  }, [user?.eventRadius]);
 
   const add = async () => {
     if (saving) return;
@@ -98,6 +112,19 @@ export default function ConnectCalendar() {
             Paste a Luma calendar, event, or luma.link. We follow the hosting calendar and pull its upcoming events.
             Eventbrite still needs the org you own — its public search API is gone.
           </AppText>
+
+          <TextField
+            label="Radius (miles)"
+            icon="navigate-outline"
+            placeholder="30"
+            keyboardType="number-pad"
+            returnKeyType="done"
+            value={radius}
+            onChangeText={setRadius}
+            onBlur={commitRadius}
+            onSubmitEditing={commitRadius}
+            hint="In-person events farther than this from your profile location are hidden. Virtual events always show."
+          />
 
           {calendars.length ? (
             <View style={styles.list}>

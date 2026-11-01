@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -12,6 +12,7 @@ import { MaxContentWidth, Radius, Spacing, Type } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import type { ReactionKey } from '@/data/reactions';
 import type { FeedPost } from '@/data/types';
+import { useTabRoot } from '@/hooks/use-tab-root';
 import { useTheme } from '@/hooks/use-theme';
 import { buildRankContext, DEFAULT_ALGORITHM, rankFeed } from '@/services/algorithm/engine';
 import type { FeedAlgorithm } from '@/services/algorithm/types';
@@ -40,6 +41,8 @@ export default function Feed() {
 
   const [rankSalt, setRankSalt] = useState(() => Date.now());
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
+  const listRef = useRef<FlatList<FeedPost>>(null);
+  useTabRoot(listRef);
 
   const load = useCallback(async (q: string) => {
     try {
@@ -128,6 +131,7 @@ export default function Feed() {
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
       <FlatList
+        ref={listRef}
         data={ranked}
         keyExtractor={(p) => p.id}
         style={{ backgroundColor: theme.background }}
@@ -139,7 +143,7 @@ export default function Feed() {
           <View style={styles.header}>
             <View style={styles.topRow}>
               <AppText variant="title1" rounded style={styles.flex}>
-                Feed
+                Conversations
               </AppText>
               <Pressable
                 onPress={() => router.push('/notifications' as Href)}

@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { type ReactNode, type Ref } from 'react';
 import { ScrollView, type ScrollViewProps, StyleSheet, View } from 'react-native';
 import { type Edge, SafeAreaView } from 'react-native-safe-area-context';
 
@@ -12,6 +12,7 @@ type ScreenProps = {
   edges?: readonly Edge[];
   contentContainerStyle?: ScrollViewProps['contentContainerStyle'];
   background?: 'base' | 'sunken';
+  scrollRef?: Ref<ScrollView>;
 };
 
 /**
@@ -25,6 +26,7 @@ export function Screen({
   edges = ['top'],
   contentContainerStyle,
   background = 'base',
+  scrollRef,
 }: ScreenProps) {
   const theme = useTheme();
   const bg = background === 'sunken' ? theme.background : theme.background;
@@ -35,6 +37,7 @@ export function Screen({
     <SafeAreaView edges={edges} style={[styles.flex, { backgroundColor: bg }]}>
       {scroll ? (
         <ScrollView
+          ref={scrollRef}
           style={styles.flex}
           contentContainerStyle={[styles.scrollContent, contentContainerStyle]}
           showsVerticalScrollIndicator={false}

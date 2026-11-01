@@ -131,30 +131,33 @@ export function NetworkOrbit({
         />
       ))}
 
-      {placedEvents.map(({ e, x, y }, j) => (
-        <NetworkNode
-          key={e.id}
-          x={x}
-          y={y}
-          size={42}
-          color={theme.warning}
-          avatarName={e.title}
-          avatarUri={e.cover}
-          label={e.title}
-          cornerBadge={{ icon: 'calendar', color: theme.warning }}
-          index={shown.length + j + 1}
-          draggable
-          onPress={() => onSelectEvent(e)}
-          accessibilityLabel={`Event: ${e.title}`}
-        />
-      ))}
+      {placedEvents.map(({ e, x, y }, j) => {
+        const hue = e.attending ? theme.attending : theme.event;
+        return (
+          <NetworkNode
+            key={e.id}
+            x={x}
+            y={y}
+            size={42}
+            color={hue}
+            avatarName={e.title}
+            avatarUri={e.cover}
+            label={e.title}
+            cornerBadge={{ icon: e.attending ? 'checkmark' : 'calendar', color: hue }}
+            index={shown.length + j + 1}
+            draggable
+            onPress={() => onSelectEvent(e)}
+            accessibilityLabel={`Event: ${e.title}${e.attending ? ', attending' : ''}`}
+          />
+        );
+      })}
 
       {eventOverflow > 0 ? (
         <NetworkNode
           x={cx + maxR * Math.cos(eventOverflowAngle)}
           y={cy + maxR * Math.sin(eventOverflowAngle)}
           size={40}
-          color={theme.warning}
+          color={theme.event}
           icon="calendar"
           count={eventOverflow}
           label="events"

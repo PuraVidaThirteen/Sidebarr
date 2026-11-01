@@ -7,6 +7,9 @@ import type { MatchProfile, MatchResult } from './types';
 export type { MatchProfile, MatchResult, MatchScorer } from './types';
 export { HeuristicScorer, heuristicScorer } from './heuristic';
 export { rankWithAgent } from './agent';
+export { assembleGathering, parseGatheringAsk, previewEvent } from './gathering';
+export { parseGatheringAskSmart } from './gathering-agent';
+export type { GatheringDraft, GatheringIntent } from '@/data/types';
 
 /** The active scorer. Swap to an EmbeddingScorer when the backend is live. */
 export const scorer = heuristicScorer;

@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { AvatarStack } from '@/components/avatar-stack';
+import { LogoMark } from '@/components/brand/logo';
 import { PressableCard } from '@/components/ui/card';
 import { Tag } from '@/components/ui/tag';
 import { AppText } from '@/components/ui/text';
@@ -16,7 +17,7 @@ import { formatEventDate, isEventPast, relativeDay } from '@/utils/format';
 const SOURCE_META: Record<EventSource, { label: string; color: string }> = {
   luma: { label: 'Luma', color: '#F5522F' },
   eventbrite: { label: 'Eventbrite', color: '#F05537' },
-  network: { label: 'Network', color: Brand.iris500 },
+  network: { label: 'Sidebarr', color: Brand.iris500 },
   discovery: { label: 'Discover', color: Brand.mint500 },
 };
 
@@ -36,6 +37,7 @@ export function EventCard({ event }: { event: NetworkEvent }) {
   const router = useRouter();
   const extra = Math.max(0, event.attendeeCount - event.attendeeAvatars.length);
   const past = isEventPast(event.startsAt);
+  const going = !!event.attending && !past;
 
   return (
     <PressableCard
@@ -43,8 +45,23 @@ export function EventCard({ event }: { event: NetworkEvent }) {
       style={[styles.card, past && styles.pastCard]}
       onPress={() => router.push(`/event/${event.id}`)}>
       <View style={styles.coverWrap}>
-        <Image source={{ uri: event.cover }} style={styles.cover} contentFit="cover" transition={200} />
-        <LinearGradient colors={['transparent', 'rgba(0,0,0,0.55)']} style={styles.coverGradient} />
+        {event.cover ? (
+          <Image source={{ uri: event.cover }} style={styles.cover} contentFit="cover" transition={200} />
+        ) : event.source === 'network' ? (
+          <LinearGradient
+            colors={[theme.gradientStart, theme.gradientEnd]}
+            start={{ x: 0.1, y: 0 }}
+            end={{ x: 0.9, y: 1 }}
+            style={[styles.cover, styles.assemblyCover]}>
+            <LogoMark size={36} />
+            <AppText variant="headline" color="#FFFFFF" rounded>
+              Sidebarr
+            </AppText>
+          </LinearGradient>
+        ) : (
+          <View style={[styles.cover, { backgroundColor: theme.surfaceSunken }]} />
+        )}
+        {event.cover ? <LinearGradient colors={['transparent', 'rgba(0,0,0,0.55)']} style={styles.coverGradient} /> : null}
         <View style={styles.coverTop}>
           <SourceBadge source={event.source} />
           <View style={styles.datePill}>
@@ -96,11 +113,28 @@ export function EventCard({ event }: { event: NetworkEvent }) {
               {event.goingFriends > 0 ? `${event.goingFriends} connections going` : `${event.attendeeCount} attending`}
             </AppText>
           </View>
-          <View style={[styles.rsvp, { backgroundColor: past ? theme.surfaceSunken : theme.primarySoft }]}>
-            <AppText variant="caption" tone={past ? 'tertiary' : 'primary'}>
-              {past ? 'Ended' : 'RSVP'}
+          <View
+            style={[
+              styles.rsvp,
+              {
+                backgroundColor: past
+                  ? theme.surfaceSunken
+                  : going
+                    ? theme.attendingSoft
+                    : theme.primarySoft,
+              },
+            ]}>
+            <AppText
+              variant="caption"
+              color={going ? theme.attending : undefined}
+              tone={past ? 'tertiary' : going ? undefined : 'primary'}>
+              {past ? 'Ended' : going ? 'Going' : 'RSVP'}
             </AppText>
-            {past ? null : <Ionicons name="chevron-forward" size={14} color={theme.primary} />}
+            {past ? null : going ? (
+              <Ionicons name="checkmark" size={14} color={theme.attending} />
+            ) : (
+              <Ionicons name="chevron-forward" size={14} color={theme.primary} />
+            )}
           </View>
         </View>
       </View>
@@ -113,6 +147,7 @@ const styles = StyleSheet.create({
   pastCard: { opacity: 0.48 },
   coverWrap: { height: 150, backgroundColor: '#00000010' },
   cover: { ...Fill },
+  assemblyCover: { alignItems: 'center', justifyContent: 'center', gap: Spacing.sm },
   coverGradient: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 70 },
   coverTop: {
     position: 'absolute',

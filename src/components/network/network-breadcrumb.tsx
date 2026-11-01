@@ -9,7 +9,7 @@ import { useTheme } from '@/hooks/use-theme';
 export type Crumb = { key: string; label: string };
 
 /**
- * Drill-down trail (Network › Cluster › Person). Every segment is tappable to
+ * Drill-down trail (Discover › Cluster › Person). Every segment is tappable to
  * jump straight back to that level — not just one step back.
  */
 export function NetworkBreadcrumb({ crumbs, onJump }: { crumbs: Crumb[]; onJump: (index: number) => void }) {

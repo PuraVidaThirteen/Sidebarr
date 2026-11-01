@@ -1,5 +1,6 @@
 import { INTEREST_POOL } from '@/data/mock';
 import type { Constellation, NetworkEvent, User } from '@/data/types';
+import { DEFAULT_EVENT_RADIUS_MILES, cityKey, eventWithinRadius, parseEventRadius } from '@/utils/geo';
 
 /**
  * Place sourced events onto the map only when they match the viewer's city
@@ -15,18 +16,26 @@ type FocusRule = { label: string; aliases: string[]; keywords: string[] };
 const FOCUS_RULES: FocusRule[] = [
   {
     label: 'AI / ML',
-    aliases: ['ai / ml', 'ai/ml', 'ai', 'ml', 'machine learning'],
+    aliases: ['ai / ml', 'ai/ml', 'ai', 'a.i.', 'a.i', 'ml', 'machine learning'],
     keywords: [
       'artificial intelligence',
       'machine learning',
       'deep learning',
       'neural',
       'generative ai',
+      'gen ai',
+      'gen-ai',
       'genai',
       'openai',
       'anthropic',
+      'chatgpt',
+      'claude',
+      'mistral',
+      'huggingface',
+      'langchain',
       'copilot',
-      ' llm',
+      'llm',
+      'llms',
       'gpt',
     ],
   },
@@ -97,28 +106,8 @@ const FOCUS_RULES: FocusRule[] = [
   },
 ];
 
-const CITY_ALIASES: Record<string, string> = {
-  sf: 'san francisco',
-  'san fran': 'san francisco',
-  'san francisco': 'san francisco',
-  nyc: 'new york',
-  'new york city': 'new york',
-  'new york': 'new york',
-  la: 'los angeles',
-  'los angeles': 'los angeles',
-};
-
 function lc(s: string): string {
-  return s.trim().toLowerCase();
-}
-
-function cityKey(value?: string | null): string {
-  const raw = lc((value ?? '').split(',')[0]);
-  if (!raw) return '';
-  if (raw.includes('san francisco')) return 'san francisco';
-  if (raw.includes('new york')) return 'new york';
-  if (raw.includes('los angeles')) return 'los angeles';
-  return CITY_ALIASES[raw] ?? raw;
+  return s.trim().toLowerCase().replace(/\s*\/\s*/g, ' / ').replace(/\s+/g, ' ');
 }
 
 function keysFor(label: string): Set<string> {
@@ -140,12 +129,18 @@ function labelsMatch(a: string, b: string): boolean {
 }
 
 function hasKeyword(blob: string, keyword: string): boolean {
-  const k = keyword.toLowerCase();
-  if (k.length <= 3 || k.startsWith(' ') || k.endsWith(' ')) {
+  const k = lc(keyword);
+  // Short tokens ("ai", "ml", "gpt") and dotted forms ("a.i.") must be whole
+  // words so "email" / "html" do not count. Longer phrases can be substrings.
+  if (k.length <= 4 || k.includes('.') || k.startsWith(' ') || k.endsWith(' ')) {
     const token = k.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     return new RegExp(`(?:^|[^a-z0-9])${token}(?:[^a-z0-9]|$)`, 'i').test(blob);
   }
   return blob.includes(k);
+}
+
+function ruleHitsText(rule: FocusRule, blob: string): boolean {
+  return rule.keywords.some((k) => hasKeyword(blob, k)) || rule.aliases.some((a) => hasKeyword(blob, a));
 }
 
 export function inferFocusTags(event: Pick<NetworkEvent, 'title' | 'host' | 'tags'>): string[] {
@@ -161,11 +156,21 @@ export function inferFocusTags(event: Pick<NetworkEvent, 'title' | 'host' | 'tag
 
   for (const rule of FOCUS_RULES) {
     if (found.some((f) => labelsMatch(f, rule.label))) continue;
-    const hit =
-      stored.some((t) => labelsMatch(t, rule.label)) || rule.keywords.some((k) => hasKeyword(blob, k));
+    const hit = stored.some((t) => labelsMatch(t, rule.label)) || ruleHitsText(rule, blob);
     if (hit) found.push(rule.label);
   }
 
+  return found;
+}
+
+/** Pull focus labels from free text (a gathering ask, a bio, …). */
+export function inferFocusFromText(text: string): string[] {
+  const blob = text.toLowerCase();
+  const found: string[] = [];
+  for (const rule of FOCUS_RULES) {
+    if (found.some((f) => labelsMatch(f, rule.label))) continue;
+    if (ruleHitsText(rule, blob)) found.push(rule.label);
+  }
   return found;
 }
 
@@ -183,11 +188,12 @@ export function sharesFocus(a: string[], b: string[]): boolean {
   return a.some((x) => b.some((y) => labelsMatch(x, y)));
 }
 
-/** Sourced events need the viewer's city (or virtual) plus a selected focus tag. */
+/** Sourced events need the viewer's radius (or virtual) plus a selected focus tag. */
 export function eventFitsViewer(event: NetworkEvent, viewer: User): boolean {
   const virtual = isVirtualEvent(event);
-  const cityOk = virtual || !viewer.location || sameCity(event.city, viewer.location);
-  if (event.source === 'network') return cityOk || virtual;
+  const radius = parseEventRadius(viewer.eventRadius ?? DEFAULT_EVENT_RADIUS_MILES);
+  const cityOk = virtual || !viewer.location || eventWithinRadius(event.city, viewer.location, radius);
+  if (event.source === 'network') return cityOk;
 
   const userFocus = viewer.interests ?? [];
   if (!userFocus.length) return false;

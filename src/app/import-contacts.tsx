@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
+import * as WebBrowser from 'expo-web-browser';
 import { Redirect, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -20,11 +21,20 @@ import {
   parseLinkedInCsv,
 } from '@/services/data/contacts';
 
+/** LinkedIn's own "Download my data" page. The phone opens this in a browser window. */
+const LINKEDIN_DOWNLOAD_URL = 'https://www.linkedin.com/mypreferences/d/download-my-data';
+
 const STEPS = [
-  'On linkedin.com: Me → Settings & Privacy → Data Privacy',
-  '"Get a copy of your data" → select "Connections" → Request archive',
-  'Download the email link, unzip, and pick Connections.csv below',
+  'Open LinkedIn in the browser and sign in if it asks',
+  'Select Connections, then request the archive',
+  'When the file arrives, unzip it and pick Connections.csv below',
 ];
+
+function openLinkedInDownload() {
+  WebBrowser.openBrowserAsync(LINKEDIN_DOWNLOAD_URL, {
+    presentationStyle: WebBrowser.WebBrowserPresentationStyle.FULL_SCREEN,
+  }).catch(() => {});
+}
 
 async function readFileText(uri: string): Promise<string> {
   if (Platform.OS === 'web') {
@@ -105,16 +115,20 @@ export default function ImportContacts() {
 
         <Card padded style={styles.steps}>
           {STEPS.map((s, i) => (
-            <View key={i} style={styles.stepRow}>
+            <Pressable
+              key={i}
+              onPress={i === 0 ? openLinkedInDownload : undefined}
+              style={styles.stepRow}
+              accessibilityRole={i === 0 ? 'link' : undefined}>
               <View style={[styles.stepNum, { backgroundColor: theme.primarySoft }]}>
                 <AppText variant="caption" tone="primary">
                   {i + 1}
                 </AppText>
               </View>
-              <AppText variant="footnote" tone="secondary" style={styles.flex}>
+              <AppText variant="footnote" tone={i === 0 ? 'primary' : 'secondary'} style={styles.flex}>
                 {s}
               </AppText>
-            </View>
+            </Pressable>
           ))}
         </Card>
 
@@ -152,6 +166,7 @@ export default function ImportContacts() {
       </ScrollView>
 
       <View style={styles.footer}>
+        <Button label="Open LinkedIn in browser" icon="open-outline" variant="secondary" onPress={openLinkedInDownload} />
         <Button
           label={existing.length > 0 ? 'Import another file' : 'Choose Connections.csv'}
           icon="cloud-upload-outline"
@@ -179,5 +194,5 @@ const styles = StyleSheet.create({
   listTitle: {},
   contactRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md },
   divider: { height: StyleSheet.hairlineWidth, marginLeft: 56 },
-  footer: { paddingBottom: Spacing.lg, paddingTop: Spacing.sm },
+  footer: { paddingBottom: Spacing.lg, paddingTop: Spacing.sm, gap: Spacing.sm },
 });

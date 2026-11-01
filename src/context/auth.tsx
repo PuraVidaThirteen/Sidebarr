@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import {
   createContext,
@@ -11,6 +12,7 @@ import {
   useState,
 } from 'react';
 
+import { OAuthWebViewHost } from '@/components/auth/oauth-webview';
 import { emailOtpEnabled, socialEnabled } from '@/config/auth';
 import type { AuthProviderId, User } from '@/data/types';
 import { mockSignIn } from '@/services/auth/mock';
@@ -46,8 +48,8 @@ type AuthContextValue = AuthState & {
   signInWithProvider: (provider: Exclude<AuthProviderId, 'email'>) => Promise<void>;
   /** Mock email sign-in (used only when Supabase isn't configured). */
   signInWithEmail: (email: string, name?: string) => Promise<void>;
-  /** Real email OTP: send a code, then verify it. */
-  sendEmailCode: (email: string, name?: string) => Promise<void>;
+  /** Real email OTP: send a code, then verify it. create=false is log-in only. */
+  sendEmailCode: (email: string, name?: string, opts?: { create?: boolean }) => Promise<void>;
   verifyEmailCode: (email: string, code: string) => Promise<void>;
   signOut: () => Promise<void>;
   updateUser: (patch: Partial<User>) => void;
@@ -61,44 +63,82 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<AuthProviderId | null>(null);
   const source = useRef<SessionSource>(null);
 
-  // Restore session: mock (AsyncStorage) first, then a real Supabase session
-  // takes precedence if one exists.
-  useEffect(() => {
-    (async () => {
-      try {
-        const raw = await AsyncStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          setUser(JSON.parse(raw) as User);
-          source.current = 'mock';
-        }
-        if (isSupabaseConfigured) {
-          const live = await currentSupabaseUser();
-          if (live) {
-            setUser(live);
-            source.current = 'live';
-          }
-        }
-      } catch {
-        // start signed out
-      } finally {
-        setInitializing(false);
-      }
-    })();
+  const persist = useCallback((next: User) => {
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
   }, []);
 
-  // React to real sign-in/out. Never clobber a mock session on a null event.
+  // Restore session from the local cache immediately so a returning user never
+  // sees the welcome screen, then overlay a live Supabase session if one exists.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      let cached: User | null = null;
+      try {
+        const raw = await AsyncStorage.getItem(STORAGE_KEY);
+        if (raw) cached = JSON.parse(raw) as User;
+      } catch {
+        // start without a cache
+      }
+      if (cancelled) return;
+
+      if (cached) {
+        setUser(cached);
+        source.current = 'mock';
+        setInitializing(false);
+      }
+
+      if (isSupabaseConfigured) {
+        try {
+          const live = await currentSupabaseUser();
+          if (cancelled) return;
+          if (live) {
+            const next =
+              cached?.id === live.id
+                ? {
+                    ...cached,
+                    ...live,
+                    interests: live.interests.length > 0 ? live.interests : cached.interests,
+                    networkingFor: live.networkingFor?.length ? live.networkingFor : cached.networkingFor,
+                    expertise: live.expertise?.length ? live.expertise : cached.expertise,
+                    experience: live.experience?.length ? live.experience : cached.experience,
+                    linkedinUrl: live.linkedinUrl || cached.linkedinUrl,
+                  }
+                : live;
+            setUser(next);
+            source.current = 'live';
+            persist(next);
+          }
+        } catch {
+          // keep the cached user if the network check fails
+        }
+      }
+
+      if (!cancelled) setInitializing(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [persist]);
+
+  // React to real sign-in/out. A missing profile is not a sign-out — only
+  // SIGNED_OUT drops the session. INITIAL_SESSION with null can fire before
+  // storage hydrates and must not send a signed-in user to welcome.
   useEffect(() => {
     if (!isSupabaseConfigured) return;
-    return onAuthChange((live) => {
+    return onAuthChange((live, event) => {
       if (live) {
         setUser(live);
         source.current = 'live';
-      } else if (source.current === 'live') {
+        persist(live);
+        return;
+      }
+      if (event === 'SIGNED_OUT') {
         setUser(null);
         source.current = null;
+        AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
       }
     });
-  }, []);
+  }, [persist]);
 
   const persistMock = useCallback(async (next: User) => {
     setUser(next);
@@ -109,14 +149,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const setLive = useCallback((u: User) => {
     setUser(u);
     source.current = 'live';
-  }, []);
+    persist(u);
+  }, [persist]);
 
   const signInWithProvider = useCallback(
     async (provider: Exclude<AuthProviderId, 'email'>) => {
       setPending(provider);
       try {
-        // No backend configured → demo mock session so the app still works.
-        if (!isSupabaseConfigured) return persistMock(await mockSignIn(provider));
+        if (!isSupabaseConfigured) {
+          if (__DEV__) return persistMock(await mockSignIn(provider));
+          throw new Error("Sign-in isn't available right now. Try again in a moment.");
+        }
 
         // Provider configured for real OAuth → go through Supabase (secrets stay
         // server-side). Apple uses the native flow; the rest use the web broker.
@@ -124,13 +167,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const outcome = provider === 'apple' ? await signInWithAppleSvc() : await signInWithOAuthSvc(provider);
           if (outcome === 'signed-in') {
             const live = await currentSupabaseUser();
-            if (live) setLive(live);
+            if (!live) throw new Error("Signed in, but we couldn't load your profile. Try again.");
+            setLive(live);
           }
           return;
         }
 
-        // Not configured yet → a real guest session so the app stays usable.
-        return setLive(await signInAnonymouslySvc());
+        // Dev only: unconfigured providers still get a real guest session.
+        if (__DEV__) return setLive(await signInAnonymouslySvc());
+        throw new Error(`${provider} sign-in isn't available yet.`);
       } catch (e) {
         if (e instanceof AuthCancelled) return;
         throw e;
@@ -145,10 +190,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (email: string, name?: string) => {
       setPending('email');
       try {
-        // Supabase present → real guest session seeded with the typed name/email;
-        // otherwise the demo mock.
         if (isSupabaseConfigured) {
-          return setLive(await signInAnonymouslySvc({ name, email }));
+          if (__DEV__) return setLive(await signInAnonymouslySvc({ name, email }));
+          throw new Error('Use the emailed code to sign in.');
         }
         const overrides: Partial<User> = { email };
         const trimmed = name?.trim();
@@ -161,10 +205,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [persistMock, setLive],
   );
 
-  const sendEmailCode = useCallback(async (email: string, name?: string) => {
+  const sendEmailCode = useCallback(async (email: string, name?: string, opts?: { create?: boolean }) => {
     setPending('email');
     try {
-      await sendEmailCodeSvc(email, name);
+      await sendEmailCodeSvc(email, name, opts);
     } finally {
       setPending(null);
     }
@@ -174,18 +218,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setPending('email');
     try {
       const live = await verifyEmailCodeSvc(email, code);
-      setUser(live);
-      source.current = 'live';
+      setLive(live);
     } finally {
       setPending(null);
     }
-  }, []);
+  }, [setLive]);
 
   const signOut = useCallback(async () => {
     if (source.current === 'live') await signOutSupabase();
     setUser(null);
     source.current = null;
     await AsyncStorage.removeItem(STORAGE_KEY);
+    router.replace('/(auth)/welcome');
   }, []);
 
   const updateUser = useCallback((patch: Partial<User>) => {
@@ -193,10 +237,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!prev) return prev;
       const next = { ...prev, ...patch };
       if (source.current === 'live') updateProfile(prev.id, patch).catch(() => {});
-      else AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+      persist(next);
       return next;
     });
-  }, []);
+  }, [persist]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -214,7 +258,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [user, initializing, pending, signInWithProvider, signInWithEmail, sendEmailCode, verifyEmailCode, signOut, updateUser],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+      <OAuthWebViewHost />
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {

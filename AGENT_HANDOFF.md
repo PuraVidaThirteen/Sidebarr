@@ -10,10 +10,9 @@ loops: a **Discover** feed of AI-matched people, **Events** (ingested from Luma 
 Eventbrite), 1:1 **Connections**, **Messaging**, and a **Profile**. Five sign-in
 methods: Google, LinkedIn, GitHub, Apple, Email.
 
-The app name is **"Network"** (home-screen label), but the native module/target is
-**`NetworkApp`** — renamed to avoid colliding with Apple's system `Network.framework`
-(which caused an `expo run:ios` circular-dependency build failure). Bundle id:
-`io.networkapp.app`. Scheme: `network://`.
+The app name is **Sidebarr**. Bundle id stays `com.PuraVidaSoftware.Gather`
+(Android: `com.puravidasoftware.gather`) so it matches the App Store app
+already set up on that id. Scheme: `gather://`.
 
 ## Stack
 
@@ -130,7 +129,7 @@ supabase/functions/         # Edge Functions (Deno): match-agent, ingest-events
 Code is complete and typechecks/lints clean. Remaining **operator** steps (not code):
 run any unapplied `db/*.sql`; add OpenAI billing so `match-agent` stops 429-ing (app
 falls back to heuristic meanwhile); set `ingest-events` secrets + schedule it; to enable
-real LinkedIn OAuth, turn on the `linkedin_oidc` provider, add the `network://auth-callback`
+real LinkedIn OAuth, turn on the `linkedin_oidc` provider, add the `gather://auth-callback`
 redirect, and set `EXPO_PUBLIC_LINKEDIN_OAUTH=true`.
 
 ## Conventions to match

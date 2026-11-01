@@ -23,18 +23,25 @@ create table profiles (
   headline      text        not null default '',
   company       text,
   location      text,
+  event_radius integer     not null default 30,
   avatar_url    text,
   email         text        unique,
   provider      auth_provider,
   -- Denormalized tags for fast filtering; canonical list lives in `interests`.
   interests     text[]      not null default '{}',
   open_to       text[]      not null default '{}',
+  -- What this person can be asked about. Same labels as `interests`.
+  expertise     text[]      not null default '{}',
+  -- Up to four roles: {id, role, organization, startYear, endYear, summary}.
+  experience    jsonb       not null default '[]',
+  linkedin_url  text,
   onboarded_at  timestamptz,
   created_at    timestamptz not null default now(),
   updated_at    timestamptz not null default now()
 );
 
 create index profiles_interests_idx on profiles using gin (interests);
+create index profiles_expertise_idx on profiles using gin (expertise);
 create index profiles_location_idx  on profiles (location);
 
 -- Canonical interest catalog (keeps tags consistent across profiles/events).

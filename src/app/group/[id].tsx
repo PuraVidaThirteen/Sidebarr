@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { LogoMark } from '@/components/brand/logo';
 import { Avatar } from '@/components/ui/avatar';
 import { AppText } from '@/components/ui/text';
 import { Radius, Spacing, Type } from '@/constants/theme';
@@ -90,11 +91,14 @@ export default function GroupChat() {
           ))}
         </View>
         <View style={styles.flex}>
-          <AppText variant="headline" numberOfLines={1}>
-            {thread?.title ?? 'Group'}
-          </AppText>
+          <View style={styles.titleRow}>
+            {thread?.eventId ? <LogoMark size={22} /> : null}
+            <AppText variant="headline" numberOfLines={1} style={styles.flex}>
+              {thread?.title ?? 'Group'}
+            </AppText>
+          </View>
           <AppText variant="caption" tone="tertiary" numberOfLines={1}>
-            {memberCount} people
+            {thread?.eventId ? 'Sidebarr' : `${memberCount} people`}
           </AppText>
         </View>
       </View>
@@ -178,6 +182,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   avatars: { flexDirection: 'row' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   stackItem: { borderRadius: 999, borderWidth: 2 },
   list: { padding: Spacing.lg, gap: Spacing.sm, flexGrow: 1 },
   bubbleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.xs },

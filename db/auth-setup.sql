@@ -13,19 +13,32 @@ language plpgsql
 security definer            -- runs as owner, so it bypasses RLS to insert
 set search_path = public
 as $$
+declare
+  provider_value auth_provider;
 begin
   -- Null-safe name: metadata name → email local-part → 'New member'.
   -- (Anonymous users have no email, so we must guarantee a non-null name.)
-  insert into public.profiles (id, name, email, provider)
+  provider_value := case new.raw_app_meta_data->>'provider'
+    when 'google' then 'google'::auth_provider
+    when 'github' then 'github'::auth_provider
+    when 'apple' then 'apple'::auth_provider
+    when 'linkedin' then 'linkedin'::auth_provider
+    when 'linkedin_oidc' then 'linkedin'::auth_provider
+    when 'email' then 'email'::auth_provider
+    else 'email'::auth_provider
+  end;
+  insert into public.profiles (id, name, email, provider, avatar_url)
   values (
     new.id,
     coalesce(
+      nullif(new.raw_user_meta_data->>'full_name', ''),
       nullif(new.raw_user_meta_data->>'name', ''),
       nullif(split_part(coalesce(new.email, ''), '@', 1), ''),
       'New member'
     ),
     new.email,
-    'email'
+    provider_value,
+    nullif(coalesce(new.raw_user_meta_data->>'avatar_url', new.raw_user_meta_data->>'picture'), '')
   )
   on conflict (id) do nothing;
   return new;

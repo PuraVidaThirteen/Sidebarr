@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,6 +13,7 @@ import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import { INTEREST_POOL, PEOPLE } from '@/data/mock';
 import type { Person } from '@/data/types';
+import { useTabRoot } from '@/hooks/use-tab-root';
 import { useTheme } from '@/hooks/use-theme';
 import { rankPeople, rankWithAgent } from '@/services/matching';
 import { getCandidates, sendConnectionRequest } from '@/services/data/people';
@@ -37,6 +38,8 @@ export default function Discover() {
   const [aiRanked, setAiRanked] = useState<Person[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [connectTarget, setConnectTarget] = useState<Person | null>(null);
+  const listRef = useRef<FlatList<Person>>(null);
+  useTabRoot(listRef, () => setConnectTarget(null));
 
   useEffect(() => {
     let active = true;
@@ -84,6 +87,7 @@ export default function Discover() {
   return (
     <>
     <FlatList
+      ref={listRef}
       data={people}
       keyExtractor={(p) => p.id}
       style={{ backgroundColor: theme.background }}

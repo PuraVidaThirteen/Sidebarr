@@ -1,15 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LogoMark } from '@/components/brand/logo';
 import { ProviderButton } from '@/components/auth/provider-button';
+import { LegalBlurb } from '@/components/auth/legal-blurb';
 import { AppText } from '@/components/ui/text';
 import { anyProviderConfigured } from '@/config/auth';
 import { Brand, Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
+import { authIntent } from '@/services/auth/account';
 import { isSupabaseConfigured } from '@/services/supabase/client';
 import { useScheme, useTheme } from '@/hooks/use-theme';
 
@@ -17,15 +19,20 @@ export default function SignIn() {
   const theme = useTheme();
   const scheme = useScheme();
   const router = useRouter();
+  const { mode: modeParam } = useLocalSearchParams<{ mode?: string }>();
+  const mode = authIntent(modeParam);
+  const signingUp = mode === 'signup';
   const { signInWithProvider, pending } = useAuth();
   const [error, setError] = useState<string | null>(null);
+  const verb = signingUp ? 'Sign up' : 'Log in';
 
   const onProvider = (provider: Parameters<typeof signInWithProvider>[0]) => async () => {
     setError(null);
     try {
       await signInWithProvider(provider);
-    } catch {
-      setError("Couldn't sign in. Please try again in a moment.");
+    } catch (e) {
+      const message = e instanceof Error ? e.message.trim() : '';
+      setError(message || "Couldn't sign in. Please try again in a moment.");
     }
   };
 
@@ -41,16 +48,18 @@ export default function SignIn() {
         <View style={styles.intro}>
           <LogoMark size={56} />
           <AppText variant="title1" style={styles.title} rounded>
-            Join Network
+            {signingUp ? 'Create your account' : 'Log in'}
           </AppText>
           <AppText variant="body" tone="secondary" style={styles.subtitle}>
-            Choose how you&apos;d like to sign in. It only takes a second.
+            {signingUp
+              ? 'New accounts go through a short setup so Sidebarr knows who to introduce you to.'
+              : 'Welcome back. If you already have an account, we will take you straight in.'}
           </AppText>
         </View>
 
         <View style={styles.providers}>
           <ProviderButton
-            label="Continue with Google"
+            label={`${verb} with Google`}
             icon="logo-google"
             accentColor="#EA4335"
             loading={pending === 'google'}
@@ -58,7 +67,7 @@ export default function SignIn() {
             onPress={onProvider('google')}
           />
           <ProviderButton
-            label="Continue with LinkedIn"
+            label={`${verb} with LinkedIn`}
             icon="logo-linkedin"
             accentColor="#0A66C2"
             loading={pending === 'linkedin'}
@@ -66,7 +75,7 @@ export default function SignIn() {
             onPress={onProvider('linkedin')}
           />
           <ProviderButton
-            label="Continue with GitHub"
+            label={`${verb} with GitHub`}
             icon="logo-github"
             accentColor={scheme === 'dark' ? '#FFFFFF' : '#181717'}
             loading={pending === 'github'}
@@ -75,7 +84,7 @@ export default function SignIn() {
           />
           {Platform.OS !== 'android' ? (
             <ProviderButton
-              label="Continue with Apple"
+              label={`${verb} with Apple`}
               icon="logo-apple"
               variant="solid"
               loading={pending === 'apple'}
@@ -93,12 +102,12 @@ export default function SignIn() {
           </View>
 
           <ProviderButton
-            label="Continue with email"
+            label={`${verb} with email`}
             icon="mail-outline"
             variant="solid"
             accentColor={Brand.iris500}
             disabled={!!pending}
-            onPress={() => router.push('/(auth)/email')}
+            onPress={() => router.push({ pathname: '/(auth)/email', params: { mode } })}
           />
 
           {error ? (
@@ -120,9 +129,7 @@ export default function SignIn() {
         </View>
       ) : null}
 
-      <AppText variant="footnote" tone="tertiary" center style={styles.legal}>
-        By continuing you agree to our Terms and acknowledge our Privacy Policy.
-      </AppText>
+      <LegalBlurb />
     </SafeAreaView>
   );
 }
@@ -150,5 +157,4 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
     marginBottom: Spacing.sm,
   },
-  legal: { paddingBottom: Spacing.lg, paddingHorizontal: Spacing.md },
 });

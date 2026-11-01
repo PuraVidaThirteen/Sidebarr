@@ -12,6 +12,7 @@ import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import { INTEREST_POOL, NETWORKING_GOALS } from '@/data/mock';
 import { useTheme } from '@/hooks/use-theme';
+import { MAX_EXPERTISE, normalizeExpertise } from '@/services/profile/outline';
 
 const MIN_INTERESTS = 3;
 
@@ -22,6 +23,7 @@ export default function Onboarding() {
 
   const [headline, setHeadline] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
+  const [expertise, setExpertise] = useState<string[]>([]);
   const [goals, setGoals] = useState<string[]>([]);
 
   // Nothing to set up if you're not signed in.
@@ -31,6 +33,12 @@ export default function Onboarding() {
     setSelected((prev) => (prev.includes(label) ? prev.filter((x) => x !== label) : [...prev, label]));
   const toggleGoal = (label: string) =>
     setGoals((prev) => (prev.includes(label) ? prev.filter((x) => x !== label) : [...prev, label]));
+  const toggleExpertise = (label: string) =>
+    setExpertise((prev) => {
+      if (prev.includes(label)) return prev.filter((x) => x !== label);
+      if (prev.length >= MAX_EXPERTISE) return prev;
+      return [...prev, label];
+    });
 
   const enough = selected.length >= MIN_INTERESTS;
 
@@ -38,6 +46,9 @@ export default function Onboarding() {
     if (!enough) return;
     updateUser({
       interests: selected,
+      expertise: normalizeExpertise(expertise),
+      onboardedAt: new Date().toISOString(),
+      setupRequired: false,
       ...(goals.length ? { networkingFor: goals } : {}),
       ...(headline.trim() ? { headline: headline.trim() } : {}),
     });
@@ -48,7 +59,7 @@ export default function Onboarding() {
     <SafeAreaView style={[styles.root, { backgroundColor: theme.background }]}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         <AppText variant="footnote" tone="primary">
-          Welcome to Network
+          Welcome to Sidebarr
         </AppText>
         <AppText variant="title1" rounded style={styles.title}>
           What are you into?
@@ -83,6 +94,23 @@ export default function Onboarding() {
         <View style={styles.tags}>
           {INTEREST_POOL.map((label) => (
             <Tag key={label} label={label} selected={selected.includes(label)} onPress={() => toggle(label)} />
+          ))}
+        </View>
+
+        <View style={styles.interestsHeader}>
+          <AppText variant="subhead" tone="secondary">
+            Expertise
+          </AppText>
+          <AppText variant="caption" tone="tertiary">
+            optional
+          </AppText>
+        </View>
+        <AppText variant="footnote" tone="tertiary" style={styles.goalsHint}>
+          What people can ask you about. This stays separate from the interests you want to meet around.
+        </AppText>
+        <View style={styles.tags}>
+          {INTEREST_POOL.map((label) => (
+            <Tag key={label} label={label} selected={expertise.includes(label)} onPress={() => toggleExpertise(label)} />
           ))}
         </View>
 
