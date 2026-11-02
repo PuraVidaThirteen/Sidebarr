@@ -2,6 +2,7 @@ import type { User as SupabaseUser } from '@supabase/supabase-js';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Linking from 'expo-linking';
+import { Platform } from 'react-native';
 
 import { DEFAULT_NOTIF_PREFS, type AuthProviderId, type NotifPrefs, type User } from '@/data/types';
 import { isPlaceholderName, needsSetup, sessionProvider } from '@/services/auth/account';
@@ -240,6 +241,10 @@ const LOCALHOST_REDIRECT_HINT =
   'Google sign-in bounced to localhost (the Alix page). In Supabase → Authentication → URL Configuration, set Site URL to gather://auth-callback and add gather://** plus exp://** under Redirect URLs.';
 
 function oauthRedirectTo() {
+  // The desktop site comes back to this browser. The phone keeps gather://.
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    return `${window.location.origin}/auth-callback`;
+  }
   // Expo Go cannot claim the gather:// scheme — use the Metro deep link so the
   // browser can return. That URL must also be in the Supabase allow list.
   if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) {

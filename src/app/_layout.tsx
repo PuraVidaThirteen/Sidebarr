@@ -6,6 +6,7 @@ import { LogBox } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { DesktopFrame } from '@/components/web/desktop-frame';
 import { Colors } from '@/constants/theme';
 import { AuthProvider, useAuth } from '@/context/auth';
 import { useScheme } from '@/hooks/use-theme';
@@ -41,6 +42,7 @@ function RootNavigator() {
   };
 
   return (
+    <DesktopFrame>
     <ThemeProvider value={themed}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Colors[scheme].background } }}>
@@ -77,6 +79,7 @@ function RootNavigator() {
         <Stack.Screen name="auth-callback" />
       </Stack>
     </ThemeProvider>
+    </DesktopFrame>
   );
 }
 

@@ -72,7 +72,14 @@ function returnPage(target: string): Response {
   const html = `<!doctype html><meta charset="utf-8"><title>Return to Sidebarr</title>
 <p><a href="${safe}">Return to Sidebarr</a></p>
 <script>location.replace(${JSON.stringify(target)})</script>`;
-  return new Response(html, { headers: { ...cors, 'Content-Type': 'text/html; charset=utf-8' } });
+  return new Response(html, {
+    status: 302,
+    headers: {
+      ...cors,
+      Location: target,
+      'Content-Type': 'text/html; charset=utf-8',
+    },
+  });
 }
 
 Deno.serve(async (req: Request) => {
