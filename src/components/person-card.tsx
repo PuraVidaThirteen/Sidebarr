@@ -57,6 +57,11 @@ export function PersonCard({
             <AppText variant="subhead" tone="secondary" numberOfLines={2} style={styles.headline}>
               {person.headline}
             </AppText>
+            {person.expertise && person.expertise.length > 0 ? (
+              <AppText variant="caption" tone="tertiary" numberOfLines={1}>
+                Expertise · {person.expertise.slice(0, 3).join(', ')}
+              </AppText>
+            ) : null}
             <View style={styles.metaRow}>
               <Ionicons name="location-outline" size={13} color={theme.textTertiary} />
               <AppText variant="footnote" tone="tertiary" numberOfLines={1}>

@@ -91,31 +91,40 @@ export function NetworkGalaxy({
         pulse
       />
 
-      {placed.map(({ c, x, y, size, color, i }) => (
-        <NetworkNode
-          key={c.id}
-          x={x}
-          y={y}
-          size={size}
-          color={color}
-          icon={KIND_ICON[c.kind]}
-          count={c.memberIds.length}
-          label={c.label}
-          index={i + 1}
-          draggable
-          cornerBadge={
-            inviteMode && (selectedCountFor?.(c) ?? 0) > 0
-              ? { icon: 'checkmark', color: theme.primary, count: selectedCountFor!(c) }
-              : eventsByCluster.has(c.id)
-                ? { icon: 'calendar', color: theme.warning, count: eventsByCluster.get(c.id)!.length }
-                : undefined
-          }
-          onPress={() => onSelect(c)}
-          accessibilityLabel={`${c.label}, ${c.memberIds.length} people${
-            eventsByCluster.has(c.id) ? `, ${eventsByCluster.get(c.id)!.length} events` : ''
-          }`}
-        />
-      ))}
+      {placed.map(({ c, x, y, size, color, i }) => {
+        const clusterEvents = eventsByCluster.get(c.id);
+        const going = clusterEvents?.some((e) => e.attending);
+        const inviteCount = selectedCountFor?.(c) ?? 0;
+        return (
+          <NetworkNode
+            key={c.id}
+            x={x}
+            y={y}
+            size={size}
+            color={color}
+            icon={KIND_ICON[c.kind]}
+            count={c.memberIds.length}
+            label={c.label}
+            index={i + 1}
+            draggable
+            cornerBadge={
+              inviteMode && inviteCount > 0
+                ? { icon: 'checkmark', color: theme.primary, count: inviteCount }
+                : clusterEvents
+                  ? {
+                      icon: going ? 'checkmark' : 'calendar',
+                      color: going ? theme.attending : theme.event,
+                      count: clusterEvents.length,
+                    }
+                  : undefined
+            }
+            onPress={() => onSelect(c)}
+            accessibilityLabel={`${c.label}, ${c.memberIds.length} people${
+              clusterEvents ? `, ${clusterEvents.length} events` : ''
+            }`}
+          />
+        );
+      })}
 
       {/* Ring guides repeated on the top layer so the orbital tracks stay
           visible over the bubbles. pointerEvents none keeps taps/drags working. */}

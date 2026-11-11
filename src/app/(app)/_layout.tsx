@@ -42,10 +42,9 @@ export default function AppLayout() {
   // Not signed in — bounce to the welcome flow.
   if (!user) return <Redirect href="/(auth)/welcome" />;
 
-  // Signed in but hasn't picked interests yet — capture a profile first so
-  // matching has something to work with.
-  // `/onboarding` is a valid route; the cast covers typed-routes generation lag.
-  if (user.interests.length === 0) return <Redirect href={'/onboarding' as Href} />;
+  // A brand-new account finishes setup before the tabs. Returning accounts
+  // go straight in, even if they never filled interests.
+  if (user.setupRequired) return <Redirect href={'/onboarding' as Href} />;
 
   return (
     <View style={styles.root}>
@@ -66,16 +65,16 @@ export default function AppLayout() {
       }}>
       <Tabs.Screen
         name="network-map"
-        options={{ title: 'Network', tabBarIcon: (p) => <TabBarIcon name="network-map" {...p} /> }}
+        options={{ title: 'Discover', tabBarIcon: (p) => <TabBarIcon name="network-map" {...p} /> }}
       />
-      <Tabs.Screen name="feed" options={{ title: 'Feed', tabBarIcon: (p) => <TabBarIcon name="feed" {...p} /> }} />
+      <Tabs.Screen name="feed" options={{ title: 'Conversations', tabBarIcon: (p) => <TabBarIcon name="feed" {...p} /> }} />
       <Tabs.Screen
         name="discover"
-        options={{ title: 'Discover', tabBarIcon: (p) => <TabBarIcon name="discover" {...p} /> }}
+        options={{ title: 'People', tabBarIcon: (p) => <TabBarIcon name="discover" {...p} /> }}
       />
       <Tabs.Screen
         name="events"
-        options={{ title: 'Events', tabBarIcon: (p) => <TabBarIcon name="events" {...p} /> }}
+        options={{ title: 'Sidebarr', tabBarIcon: (p) => <TabBarIcon name="events" {...p} /> }}
       />
       <Tabs.Screen
         name="connections"

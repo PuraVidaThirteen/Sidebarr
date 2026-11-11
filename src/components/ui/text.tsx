@@ -1,3 +1,4 @@
+import { forwardRef } from 'react';
 import { Text as RNText, type TextProps as RNTextProps } from 'react-native';
 
 import { FontFamily, Type, type TypeVariant } from '@/constants/theme';
@@ -13,15 +14,10 @@ export type AppTextProps = RNTextProps & {
   rounded?: boolean;
 };
 
-export function AppText({
-  variant = 'body',
-  tone = 'default',
-  color,
-  center,
-  rounded,
-  style,
-  ...rest
-}: AppTextProps) {
+export const AppText = forwardRef<RNText, AppTextProps>(function AppText(
+  { variant = 'body', tone = 'default', color, center, rounded, style, ...rest },
+  ref,
+) {
   const theme = useTheme();
   const spec = Type[variant];
 
@@ -37,6 +33,7 @@ export function AppText({
 
   return (
     <RNText
+      ref={ref}
       style={[
         {
           fontSize: spec.fontSize,
@@ -51,4 +48,4 @@ export function AppText({
       {...rest}
     />
   );
-}
+});

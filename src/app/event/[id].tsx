@@ -7,6 +7,7 @@ import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } f
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AvatarStack } from '@/components/avatar-stack';
+import { AssemblyHeader } from '@/components/brand/assembly-header';
 import { SourceBadge } from '@/components/event-card';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -16,7 +17,7 @@ import { Fill, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import type { NetworkEvent } from '@/data/types';
 import { formatEventDate, isEventPast } from '@/utils/format';
 import { useTheme } from '@/hooks/use-theme';
-import { getEventById } from '@/services/data/events';
+import { getEventById, setGoing } from '@/services/data/events';
 
 function InfoRow({
   icon,
@@ -55,7 +56,11 @@ export default function EventDetail() {
   useEffect(() => {
     let active = true;
     getEventById(id)
-      .then((e) => active && setEvent(e))
+      .then((e) => {
+        if (!active) return;
+        setEvent(e);
+        setRsvped(!!e?.attending);
+      })
       .catch(() => {})
       .finally(() => active && setLoading(false));
     return () => {
@@ -82,13 +87,23 @@ export default function EventDetail() {
 
   const extra = Math.max(0, event.attendeeCount - event.attendeeAvatars.length);
   const past = isEventPast(event.startsAt);
+  const assembly = event.source === 'network';
+  const hasCover = Boolean(event.cover);
 
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         <View style={styles.coverWrap}>
-          <Image source={{ uri: event.cover }} style={[styles.cover, past && { opacity: 0.55 }]} contentFit="cover" transition={200} />
-          <LinearGradient colors={['rgba(0,0,0,0.35)', 'transparent', 'rgba(0,0,0,0.35)']} style={StyleSheet.absoluteFill} />
+          {hasCover ? (
+            <>
+              <Image source={{ uri: event.cover }} style={[styles.cover, past && { opacity: 0.55 }]} contentFit="cover" transition={200} />
+              <LinearGradient colors={['rgba(0,0,0,0.35)', 'transparent', 'rgba(0,0,0,0.35)']} style={StyleSheet.absoluteFill} />
+            </>
+          ) : assembly ? (
+            <AssemblyHeader variant="cover" />
+          ) : (
+            <View style={[styles.cover, { backgroundColor: theme.surfaceSunken }]} />
+          )}
           <SafeAreaView edges={['top']} style={styles.navBar}>
             <Pressable onPress={() => router.back()} style={styles.navBtn} accessibilityLabel="Back">
               <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
@@ -97,9 +112,11 @@ export default function EventDetail() {
               <Ionicons name="share-outline" size={20} color="#FFFFFF" />
             </Pressable>
           </SafeAreaView>
-          <View style={styles.coverBadge}>
-            <SourceBadge source={event.source} />
-          </View>
+          {assembly && !hasCover ? null : (
+            <View style={styles.coverBadge}>
+              <SourceBadge source={event.source} />
+            </View>
+          )}
         </View>
 
         <View style={styles.container}>
@@ -145,7 +162,7 @@ export default function EventDetail() {
             </AppText>
             <AppText variant="body" tone="secondary">
               Join {event.host} for an evening of meaningful introductions. Whether you&apos;re looking for your next
-              collaborator, investor, or hire, this is a room worth being in. Come with an open mind — Network will
+              collaborator, investor, or hire, this is a room worth being in. Come with an open mind — Sidebarr will
               suggest a few people here you should meet.
             </AppText>
           </View>
@@ -179,7 +196,23 @@ export default function EventDetail() {
               label={rsvped ? 'Going' : 'RSVP'}
               icon={rsvped ? 'checkmark' : 'add'}
               variant={rsvped ? 'secondary' : 'primary'}
-              onPress={() => setRsvped((v) => !v)}
+              onPress={() => {
+                const next = !rsvped;
+                setRsvped(next);
+                setGoing(event.id, next)
+                  .then(() => {
+                    setEvent((current) =>
+                      current
+                        ? {
+                            ...current,
+                            attending: next,
+                            attendeeCount: Math.max(0, current.attendeeCount + (next ? 1 : -1)),
+                          }
+                        : current,
+                    );
+                  })
+                  .catch(() => setRsvped(!next));
+              }}
             />
           )}
         </View>
@@ -192,7 +225,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   scroll: { paddingBottom: Spacing.huge * 2 },
   missing: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.lg, padding: Spacing.xl },
-  coverWrap: { height: 260 },
+  coverWrap: { height: 260, overflow: 'hidden' },
   cover: { ...Fill, backgroundColor: '#00000020' },
   navBar: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: Spacing.lg },
   navBtn: {

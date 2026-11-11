@@ -11,6 +11,8 @@ import { NetworkNode } from './network-node';
 const CENTER_SIZE = 60;
 /** Individually-rendered people before the rest collapse into a +N node. */
 export const ORBIT_TOP_N = 8;
+/** Individually-rendered events on the outer ring before the rest collapse into +N. */
+export const EVENT_ORBIT_TOP_N = 4;
 
 export type OrbitMember = { person: Person; overall: number; tie: NetworkTie };
 
@@ -33,6 +35,7 @@ export function NetworkOrbit({
   onSelectPerson,
   onSelectEvent,
   onOverflow,
+  onEventOverflow,
 }: {
   width: number;
   height: number;
@@ -46,6 +49,7 @@ export function NetworkOrbit({
   onSelectPerson: (p: Person) => void;
   onSelectEvent: (e: NetworkEvent) => void;
   onOverflow: () => void;
+  onEventOverflow?: () => void;
 }) {
   const theme = useTheme();
   const color = theme[KIND_COLOR[constellation.kind]];
@@ -62,9 +66,12 @@ export function NetworkOrbit({
 
   const shown = members.slice(0, ORBIT_TOP_N);
   const overflow = members.length - shown.length;
-  // People, then event bubbles, then the overflow node all share angular slots
+  const shownEvents = events.slice(0, EVENT_ORBIT_TOP_N);
+  const eventOverflow = events.length - shownEvents.length;
+  // People, then a few event bubbles, then +N nodes share angular slots
   // around the circle so nothing overlaps.
-  const slots = shown.length + events.length + (overflow > 0 ? 1 : 0);
+  const slots =
+    shown.length + shownEvents.length + (eventOverflow > 0 ? 1 : 0) + (overflow > 0 ? 1 : 0);
   const angleAt = (k: number) => (k / Math.max(slots, 1)) * Math.PI * 2 - Math.PI / 2;
 
   const placed = shown.map((m, k) => {
@@ -76,12 +83,13 @@ export function NetworkOrbit({
   });
 
   // Events ride the outer ring — opportunities at the edge of the constellation.
-  const placedEvents = events.map((e, j) => {
+  const placedEvents = shownEvents.map((e, j) => {
     const angle = angleAt(shown.length + j);
     return { e, x: cx + maxR * Math.cos(angle), y: cy + maxR * Math.sin(angle) };
   });
 
-  const overflowAngle = angleAt(shown.length + events.length);
+  const eventOverflowAngle = angleAt(shown.length + shownEvents.length);
+  const overflowAngle = angleAt(shown.length + shownEvents.length + (eventOverflow > 0 ? 1 : 0));
   const ringRadii = [innerR, (innerR + maxR) / 2, maxR];
 
   return (
@@ -123,23 +131,42 @@ export function NetworkOrbit({
         />
       ))}
 
-      {placedEvents.map(({ e, x, y }, j) => (
+      {placedEvents.map(({ e, x, y }, j) => {
+        const hue = e.attending ? theme.attending : theme.event;
+        return (
+          <NetworkNode
+            key={e.id}
+            x={x}
+            y={y}
+            size={42}
+            color={hue}
+            avatarName={e.title}
+            avatarUri={e.cover}
+            label={e.title}
+            cornerBadge={{ icon: e.attending ? 'checkmark' : 'calendar', color: hue }}
+            index={shown.length + j + 1}
+            draggable
+            onPress={() => onSelectEvent(e)}
+            accessibilityLabel={`Event: ${e.title}${e.attending ? ', attending' : ''}`}
+          />
+        );
+      })}
+
+      {eventOverflow > 0 ? (
         <NetworkNode
-          key={e.id}
-          x={x}
-          y={y}
-          size={42}
-          color={theme.warning}
-          avatarName={e.title}
-          avatarUri={e.cover}
-          label={e.title}
-          cornerBadge={{ icon: 'calendar', color: theme.warning }}
-          index={shown.length + j + 1}
-          draggable
-          onPress={() => onSelectEvent(e)}
-          accessibilityLabel={`Event: ${e.title}`}
+          x={cx + maxR * Math.cos(eventOverflowAngle)}
+          y={cy + maxR * Math.sin(eventOverflowAngle)}
+          size={40}
+          color={theme.event}
+          icon="calendar"
+          count={eventOverflow}
+          label="events"
+          dimmed
+          index={shown.length + shownEvents.length + 1}
+          onPress={onEventOverflow}
+          accessibilityLabel={`${eventOverflow} more events — show all`}
         />
-      ))}
+      ) : null}
 
       {overflow > 0 ? (
         <NetworkNode
@@ -151,7 +178,7 @@ export function NetworkOrbit({
           count={overflow}
           label="more"
           dimmed
-          index={shown.length + 1}
+          index={shown.length + shownEvents.length + (eventOverflow > 0 ? 2 : 1)}
           onPress={onOverflow}
           accessibilityLabel={`${overflow} more people — show all`}
         />

@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AssemblyHeader } from '@/components/brand/assembly-header';
 import { EventCard } from '@/components/event-card';
 import { Avatar } from '@/components/ui/avatar';
 import { AppText } from '@/components/ui/text';
@@ -12,15 +13,18 @@ import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { EVENTS } from '@/data/mock';
 import type { EventSource, NetworkEvent } from '@/data/types';
 import { useAuth } from '@/context/auth';
+import { useTabRoot } from '@/hooks/use-tab-root';
 import { useTheme } from '@/hooks/use-theme';
 import { getEvents } from '@/services/data/events';
+import { eventFitsViewer } from '@/services/matching/event-focus';
 import { isSupabaseConfigured } from '@/services/supabase/client';
 import { visibleEvents } from '@/utils/format';
+import { DEFAULT_EVENT_RADIUS_MILES } from '@/utils/geo';
 
 type Filter = 'all' | EventSource;
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: 'All events' },
-  { key: 'network', label: 'From Network' },
+  { key: 'network', label: 'Sidebarr' },
   { key: 'luma', label: 'Luma' },
   { key: 'eventbrite', label: 'Eventbrite' },
   { key: 'discovery', label: 'From the web' },
@@ -35,6 +39,8 @@ export default function Events() {
   const [allEvents, setAllEvents] = useState<NetworkEvent[]>(EVENTS);
   const [loading, setLoading] = useState(true);
   const [live, setLive] = useState(isSupabaseConfigured);
+  const listRef = useRef<FlatList<NetworkEvent>>(null);
+  useTabRoot(listRef, () => setFilter('all'));
 
   const load = useCallback(() => {
     getEvents()
@@ -57,12 +63,14 @@ export default function Events() {
 
   const events = useMemo(() => {
     const visible = visibleEvents(allEvents);
-    return filter === 'all' ? visible : visible.filter((e) => e.source === filter);
-  }, [filter, allEvents]);
+    const focused = user ? visible.filter((e) => eventFitsViewer(e, user)) : visible;
+    return filter === 'all' ? focused : focused.filter((e) => e.source === filter);
+  }, [filter, allEvents, user]);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
     <FlatList
+      ref={listRef}
       data={events}
       keyExtractor={(e) => e.id}
       style={{ backgroundColor: theme.background }}
@@ -79,22 +87,8 @@ export default function Events() {
       ListHeaderComponent={
         <View style={styles.header}>
           <View style={styles.titleRow}>
-            <AppText variant="title1" rounded>
-              Events
-            </AppText>
+            <AssemblyHeader variant="title" />
             <View style={styles.headerRight}>
-              <View
-                style={[
-                  styles.sourcePill,
-                  { backgroundColor: live ? theme.primarySoft : theme.surfaceSunken },
-                ]}>
-                <View
-                  style={[styles.dot, { backgroundColor: live ? theme.success : theme.textTertiary }]}
-                />
-                <AppText variant="caption" tone={live ? 'primary' : 'tertiary'}>
-                  {live ? 'Live' : 'Demo data'}
-                </AppText>
-              </View>
               <Pressable
                 onPress={() => router.push('/messages' as Href)}
                 accessibilityLabel="Messages"
@@ -106,9 +100,23 @@ export default function Events() {
               </Pressable>
             </View>
           </View>
-          <AppText variant="subhead" tone="secondary">
-            Create one, paste a Luma or Eventbrite link, or browse what&apos;s nearby.
-          </AppText>
+          <View style={styles.subRow}>
+            <AppText variant="subhead" tone="secondary" style={styles.flex}>
+              {`In-person events within ${user?.eventRadius ?? DEFAULT_EVENT_RADIUS_MILES} miles${user?.location ? ` of ${user.location.split(',')[0]}` : ''} that match your focus — or start a Sidebarr in your own words.`}
+            </AppText>
+            <View
+              style={[
+                styles.sourcePill,
+                { backgroundColor: live ? theme.primarySoft : theme.surfaceSunken },
+              ]}>
+              <View
+                style={[styles.dot, { backgroundColor: live ? theme.success : theme.textTertiary }]}
+              />
+              <AppText variant="caption" tone={live ? 'primary' : 'tertiary'}>
+                {live ? 'Live' : 'Demo data'}
+              </AppText>
+            </View>
+          </View>
 
           <FlatList
             data={FILTERS}
@@ -131,19 +139,19 @@ export default function Events() {
           <View style={styles.empty}>
             <Ionicons name="calendar-outline" size={52} color={theme.textTertiary} />
             <AppText variant="subhead" tone="secondary" center style={styles.emptyText}>
-              Nothing here yet. Create an event or paste a Luma / Eventbrite link.
+              Nothing in your radius matching your focus yet. Start a Sidebarr, or paste a Luma / Eventbrite link.
             </AppText>
           </View>
         )
       }
     />
       <Pressable
-        onPress={() => router.push('/compose-event' as Href)}
-        accessibilityLabel="Add event"
+        onPress={() => router.push('/compose-gathering' as Href)}
+        accessibilityLabel="New Sidebarr"
         style={[styles.fab, { backgroundColor: theme.primary }]}>
-        <Ionicons name="add" size={22} color={theme.onPrimary} />
+        <Ionicons name="sparkles" size={20} color={theme.onPrimary} />
         <AppText variant="callout" color={theme.onPrimary} style={styles.fabLabel}>
-          Add
+          Sidebarr
         </AppText>
       </Pressable>
     </View>
@@ -153,8 +161,10 @@ export default function Events() {
 const styles = StyleSheet.create({
   content: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
   header: { paddingHorizontal: Spacing.xl, gap: Spacing.sm },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  headerRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, flexShrink: 0 },
+  subRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm },
+  flex: { flex: 1 },
   iconBtn: {
     width: 40,
     height: 40,

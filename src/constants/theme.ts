@@ -27,6 +27,7 @@ const brand = {
   coral600: '#E8503F',
   mint500: '#2FBF9B',
   amber500: '#F5A524',
+  sky500: '#3D9AE8',
 } as const;
 
 export const Colors = {
@@ -52,6 +53,11 @@ export const Colors = {
     success: brand.mint500,
     successSoft: '#DEF5EE',
     warning: brand.amber500,
+    /** Events on the map — coral, so they don't collide with amber "Requested". */
+    event: brand.coral500,
+    eventSoft: '#FFECE8',
+    attending: brand.sky500,
+    attendingSoft: '#E4F2FC',
 
     tabActive: brand.iris500,
     tabInactive: '#9AA0AC',
@@ -80,6 +86,10 @@ export const Colors = {
     success: brand.mint500,
     successSoft: '#12281F',
     warning: brand.amber500,
+    event: brand.coral400,
+    eventSoft: '#3A211D',
+    attending: brand.sky500,
+    attendingSoft: '#152433',
 
     tabActive: brand.iris300,
     tabInactive: '#6E7482',

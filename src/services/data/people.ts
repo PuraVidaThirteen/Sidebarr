@@ -1,8 +1,10 @@
 import { PEOPLE, personById } from '@/data/mock';
 import type { Person } from '@/data/types';
+import { normalizeExperience, normalizeExpertise, normalizeLinkedinUrl } from '@/services/profile/outline';
 import { supabase } from '@/services/supabase/client';
 
 const PROFILE_COLS = 'id,name,headline,company,location,avatar_url,interests,open_to';
+const OUTLINE_COLS = `${PROFILE_COLS},expertise,experience,linkedin_url`;
 
 type ProfileRow = {
   id: string;
@@ -13,6 +15,9 @@ type ProfileRow = {
   avatar_url: string | null;
   interests: string[] | null;
   open_to: string[] | null;
+  expertise?: string[] | null;
+  experience?: unknown;
+  linkedin_url?: string | null;
 };
 
 // matchScore/matchReason are filled by the matcher (rankPeople) for the viewer;
@@ -28,9 +33,16 @@ function rowToPerson(r: ProfileRow): Person {
     matchScore: 0,
     matchReason: '',
     interests: r.interests ?? [],
+    expertise: normalizeExpertise(r.expertise),
+    experience: normalizeExperience(r.experience),
+    linkedinUrl: normalizeLinkedinUrl(r.linkedin_url).url,
     mutualConnections: 0,
     openTo: r.open_to ?? [],
   };
+}
+
+function outlineMissing(message: string): boolean {
+  return /expertise|experience|linkedin_url/i.test(message);
 }
 
 /**
@@ -48,7 +60,10 @@ export async function getCandidates(): Promise<Person[]> {
   const me = session.user.id;
   // Only surface profiles that opted to be discoverable. Falls back gracefully
   // if the `discoverable` column hasn't been migrated (db/settings.sql) yet.
-  let profilesRes = await supabase.from('profiles').select(PROFILE_COLS).neq('id', me).eq('discoverable', true);
+  let profilesRes = await supabase.from('profiles').select(OUTLINE_COLS).neq('id', me).eq('discoverable', true);
+  if (profilesRes.error && outlineMissing(profilesRes.error.message)) {
+    profilesRes = await supabase.from('profiles').select(PROFILE_COLS).neq('id', me).eq('discoverable', true);
+  }
   if (profilesRes.error && /discoverable/i.test(profilesRes.error.message)) {
     profilesRes = await supabase.from('profiles').select(PROFILE_COLS).neq('id', me);
   }
@@ -74,8 +89,11 @@ export async function getPersonById(id: string): Promise<Person | null> {
   } = await supabase.auth.getSession();
   if (!session) return personById(id) ?? null;
 
-  const { data, error } = await supabase.from('profiles').select(PROFILE_COLS).eq('id', id).maybeSingle();
-  if (error || !data) return personById(id) ?? null;
+  let { data, error } = await supabase.from('profiles').select(OUTLINE_COLS).eq('id', id).maybeSingle();
+  if (error && outlineMissing(error.message)) {
+    ({ data, error } = await supabase.from('profiles').select(PROFILE_COLS).eq('id', id).maybeSingle());
+  }
+  if (error || !data) return null;
   return rowToPerson(data as ProfileRow);
 }
 

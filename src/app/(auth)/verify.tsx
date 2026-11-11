@@ -9,12 +9,14 @@ import { TextField } from '@/components/ui/text-field';
 import { AppText } from '@/components/ui/text';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
+import { authIntent } from '@/services/auth/account';
 import { useTheme } from '@/hooks/use-theme';
 
 export default function VerifyEmail() {
   const theme = useTheme();
   const router = useRouter();
-  const { email } = useLocalSearchParams<{ email: string }>();
+  const { email, mode: modeParam } = useLocalSearchParams<{ email: string; mode?: string }>();
+  const mode = authIntent(modeParam);
   const { verifyEmailCode, sendEmailCode, pending } = useAuth();
 
   const [code, setCode] = useState('');
@@ -38,7 +40,7 @@ export default function VerifyEmail() {
     if (pending) return;
     setError(null);
     try {
-      await sendEmailCode(email);
+      await sendEmailCode(email, undefined, { create: mode === 'signup' });
       setResent(true);
     } catch {
       setError('Could not resend the code. Try again in a moment.');
@@ -66,7 +68,7 @@ export default function VerifyEmail() {
             <AppText variant="body" tone="default">
               {email}
             </AppText>
-            . Enter it below to sign in.
+            . {mode === 'signup' ? 'Enter it to create your account.' : 'Enter it to log in.'}
           </AppText>
 
           <View style={styles.form}>

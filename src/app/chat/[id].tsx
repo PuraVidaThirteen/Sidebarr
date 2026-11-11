@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { openSafetyMenu, SafetyButton } from '@/components/safety/report-block';
 import { Avatar } from '@/components/ui/avatar';
 import { AppText } from '@/components/ui/text';
 import { Radius, Spacing, Type } from '@/constants/theme';
@@ -93,6 +94,18 @@ export default function Chat() {
         <AppText variant="headline" numberOfLines={1} style={styles.flex}>
           {person?.name ?? 'Message'}
         </AppText>
+        {person ? (
+          <SafetyButton
+            color={theme.textSecondary}
+            target={{
+              name: person.name,
+              userId: person.id,
+              targetType: 'profile',
+              targetId: person.id,
+              onBlocked: () => router.back(),
+            }}
+          />
+        ) : null}
       </View>
 
       <KeyboardAvoidingView
@@ -107,7 +120,19 @@ export default function Chat() {
           showsVerticalScrollIndicator={false}
           onContentSizeChange={scrollToEnd}
           renderItem={({ item }) => (
-            <View style={[styles.bubbleRow, item.mine ? styles.rowMine : styles.rowTheirs]}>
+            <Pressable
+              disabled={item.mine || !person}
+              onLongPress={() => {
+                if (!person || item.mine) return;
+                openSafetyMenu({
+                  name: person.name,
+                  userId: person.id,
+                  targetType: 'message',
+                  targetId: item.id,
+                  onBlocked: () => router.back(),
+                });
+              }}
+              style={[styles.bubbleRow, item.mine ? styles.rowMine : styles.rowTheirs]}>
               <View
                 style={[
                   styles.bubble,
@@ -119,7 +144,7 @@ export default function Chat() {
                   {item.body}
                 </AppText>
               </View>
-            </View>
+            </Pressable>
           )}
           ListEmptyComponent={
             <View style={styles.empty}>

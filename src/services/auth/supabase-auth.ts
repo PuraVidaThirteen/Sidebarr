@@ -1,11 +1,19 @@
 import type { User as SupabaseUser } from '@supabase/supabase-js';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as AppleAuthentication from 'expo-apple-authentication';
-import { makeRedirectUri } from 'expo-auth-session';
 import * as Linking from 'expo-linking';
-import * as WebBrowser from 'expo-web-browser';
+import { Platform } from 'react-native';
 
-import { DEFAULT_NOTIF_PREFS, type NotifPrefs, type User } from '@/data/types';
+import { DEFAULT_NOTIF_PREFS, type AuthProviderId, type NotifPrefs, type User } from '@/data/types';
+import { isPlaceholderName, needsSetup, sessionProvider } from '@/services/auth/account';
+import { normalizeExperience, normalizeExpertise } from '@/services/profile/outline';
+import { promptOAuth } from '@/services/auth/oauth-prompt';
 import { supabase } from '@/services/supabase/client';
+
+function providerFromAuthUser(authUser?: SupabaseUser | null): AuthProviderId {
+  if (!authUser) return 'email';
+  return sessionProvider(authUser.app_metadata?.provider as string | undefined, authUser.identities);
+}
 
 type ProfileRow = {
   id: string;
@@ -17,8 +25,14 @@ type ProfileRow = {
   email: string | null;
   interests: string[] | null;
   open_to?: string[] | null;
+  expertise?: string[] | null;
+  experience?: unknown;
+  linkedin_url?: string | null;
   discoverable?: boolean | null;
   notif_prefs?: Partial<NotifPrefs> | null;
+  event_radius?: number | null;
+  onboarded_at?: string | null;
+  provider?: string | null;
 };
 
 function rowToUser(row: ProfileRow, authUser?: SupabaseUser | null): User {
@@ -30,11 +44,36 @@ function rowToUser(row: ProfileRow, authUser?: SupabaseUser | null): User {
     location: row.location ?? undefined,
     avatar: row.avatar_url,
     email: row.email ?? authUser?.email ?? '',
-    provider: 'email',
+    provider: providerFromAuthUser(authUser),
     interests: row.interests ?? [],
+    expertise: normalizeExpertise(row.expertise),
+    experience: normalizeExperience(row.experience),
+    linkedinUrl: row.linkedin_url ?? null,
     networkingFor: row.open_to ?? [],
     discoverable: row.discoverable ?? true,
     notifPrefs: { ...DEFAULT_NOTIF_PREFS, ...(row.notif_prefs ?? {}) },
+    eventRadius: row.event_radius ?? 30,
+    onboardedAt: row.onboarded_at ?? null,
+    setupRequired: needsSetup(row.onboarded_at, authUser?.created_at, authUser?.last_sign_in_at),
+  };
+}
+
+/** Enough of a User to keep the session when the profile row hasn't loaded. */
+function userFromAuthUser(authUser: SupabaseUser): User {
+  const meta = (authUser.user_metadata ?? {}) as Record<string, string | undefined>;
+  return {
+    id: authUser.id,
+    name: meta.full_name?.trim() || meta.name?.trim() || authUser.email?.split('@')[0] || 'New member',
+    headline: 'New to Network',
+    email: authUser.email ?? meta.email ?? '',
+    avatar: meta.avatar_url || meta.picture || null,
+    provider: providerFromAuthUser(authUser),
+    interests: [],
+    expertise: [],
+    experience: [],
+    linkedinUrl: null,
+    onboardedAt: null,
+    setupRequired: needsSetup(null, authUser.created_at, authUser.last_sign_in_at),
   };
 }
 
@@ -52,8 +91,9 @@ export async function fetchProfile(userId: string, authUser?: SupabaseUser | nul
   const metaName = meta.full_name || meta.name;
   const patch: Partial<User> = {};
   if (!user.avatar && metaAvatar) patch.avatar = metaAvatar;
-  if ((!user.name || user.name === 'New member') && metaName) patch.name = metaName;
+  if (isPlaceholderName(user.name, user.email || authUser?.email) && metaName) patch.name = metaName;
   if (!user.email && authUser?.email) patch.email = authUser.email;
+  if (user.provider && (data as ProfileRow).provider !== user.provider) patch.provider = user.provider;
   if (Object.keys(patch).length > 0) {
     updateProfile(userId, patch).catch(() => {});
     user = { ...user, ...patch };
@@ -67,7 +107,7 @@ export async function currentUser(): Promise<User | null> {
   const { data } = await supabase.auth.getSession();
   const authUser = data.session?.user;
   if (!authUser) return null;
-  return fetchProfile(authUser.id, authUser);
+  return (await fetchProfile(authUser.id, authUser)) ?? userFromAuthUser(authUser);
 }
 
 /**
@@ -115,18 +155,33 @@ export async function signInAnonymously(seed?: { name?: string; email?: string }
       avatar: null,
       provider: 'email',
       interests: [],
+      onboardedAt: null,
+      setupRequired: needsSetup(null, authUser.created_at, authUser.last_sign_in_at),
     }
   );
 }
 
-/** Send a 6-digit login code to an email (creates the account if new). */
-export async function sendEmailCode(email: string, name?: string): Promise<void> {
+/**
+ * Send a 6-digit code. Sign-up creates the account. Log-in refuses an email
+ * that does not already have one.
+ */
+export async function sendEmailCode(email: string, name?: string, opts?: { create?: boolean }): Promise<void> {
   if (!supabase) throw new Error('Supabase not configured');
+  const create = opts?.create !== false;
   const { error } = await supabase.auth.signInWithOtp({
     email,
-    options: { shouldCreateUser: true, data: name?.trim() ? { name: name.trim() } : undefined },
+    options: { shouldCreateUser: create, data: create && name?.trim() ? { name: name.trim() } : undefined },
   });
   if (error) throw error;
+}
+
+async function resolveSignedInUser(authUser: SupabaseUser): Promise<User> {
+  for (let i = 0; i < 3; i++) {
+    const user = await fetchProfile(authUser.id, authUser);
+    if (user) return user;
+    await new Promise((r) => setTimeout(r, 400));
+  }
+  return userFromAuthUser(authUser);
 }
 
 /** Verify the emailed code; resolves to the signed-in user. */
@@ -136,22 +191,17 @@ export async function verifyEmailCode(email: string, token: string): Promise<Use
   if (error) throw error;
   const authUser = data.user;
   if (!authUser) throw new Error('Verification did not return a user');
-  // The signup trigger creates the profile; fetch it (retry briefly in case of lag).
-  for (let i = 0; i < 3; i++) {
-    const user = await fetchProfile(authUser.id, authUser);
-    if (user) return user;
-    await new Promise((r) => setTimeout(r, 400));
-  }
-  // Fallback: construct a minimal user so onboarding can proceed.
-  return {
-    id: authUser.id,
-    name: authUser.email?.split('@')[0] ?? 'New member',
-    headline: 'New to Network',
-    email: authUser.email ?? '',
-    avatar: null,
-    provider: 'email',
-    interests: [],
-  };
+  return resolveSignedInUser(authUser);
+}
+
+/** Email and password. Used by the removable App Review account. */
+export async function signInWithPassword(email: string, password: string): Promise<User> {
+  if (!supabase) throw new Error('Supabase not configured');
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) throw error;
+  const authUser = data.user;
+  if (!authUser) throw new Error('Sign-in did not return a user');
+  return resolveSignedInUser(authUser);
 }
 
 /** Persist profile edits (e.g. onboarding interests) to the DB. */
@@ -163,11 +213,17 @@ export async function updateProfile(userId: string, patch: Partial<User>): Promi
   if (patch.company !== undefined) row.company = patch.company;
   if (patch.location !== undefined) row.location = patch.location;
   if (patch.interests !== undefined) row.interests = patch.interests;
+  if (patch.expertise !== undefined) row.expertise = patch.expertise;
+  if (patch.experience !== undefined) row.experience = patch.experience;
+  if (patch.linkedinUrl !== undefined) row.linkedin_url = patch.linkedinUrl;
   if (patch.networkingFor !== undefined) row.open_to = patch.networkingFor;
   if (patch.avatar !== undefined) row.avatar_url = patch.avatar;
   if (patch.email !== undefined) row.email = patch.email;
   if (patch.discoverable !== undefined) row.discoverable = patch.discoverable;
   if (patch.notifPrefs !== undefined) row.notif_prefs = patch.notifPrefs;
+  if (patch.eventRadius !== undefined) row.event_radius = patch.eventRadius;
+  if (patch.onboardedAt !== undefined) row.onboarded_at = patch.onboardedAt;
+  if (patch.provider !== undefined) row.provider = patch.provider;
   if (Object.keys(row).length === 0) return;
   row.updated_at = new Date().toISOString();
   const { error } = await supabase.from('profiles').update(row).eq('id', userId);
@@ -182,6 +238,46 @@ const PROVIDER_SCOPES = {
   linkedin: 'openid profile email',
 } as const;
 
+const NATIVE_OAUTH_REDIRECT = 'gather://auth-callback';
+const LOCALHOST_REDIRECT_HINT =
+  'Google sign-in bounced to localhost (the Alix page). In Supabase → Authentication → URL Configuration, set Site URL to gather://auth-callback and add gather://** plus exp://** under Redirect URLs.';
+
+function oauthRedirectTo() {
+  // The desktop site comes back to this browser. The phone keeps gather://.
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    return `${window.location.origin}/auth-callback`;
+  }
+  // Expo Go cannot claim the gather:// scheme — use the Metro deep link so the
+  // browser can return. That URL must also be in the Supabase allow list.
+  if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) {
+    return Linking.createURL('auth-callback');
+  }
+  return NATIVE_OAUTH_REDIRECT;
+}
+
+function isLocalhostUrl(value: string) {
+  try {
+    const host = new URL(value).hostname;
+    return host === 'localhost' || host === '127.0.0.1';
+  } catch {
+    return /localhost|127\.0\.0\.1/.test(value);
+  }
+}
+
+function authCodeFromUrl(url: string) {
+  const { queryParams } = Linking.parse(url);
+  if (typeof queryParams?.code === 'string' && queryParams.code) return queryParams.code;
+  try {
+    const parsed = new URL(url.replace('#', '?'));
+    const code = parsed.searchParams.get('code');
+    if (code) return code;
+  } catch {
+    const match = url.match(/[?&#]code=([^&]+)/);
+    if (match?.[1]) return decodeURIComponent(match[1]);
+  }
+  return undefined;
+}
+
 /**
  * Real social sign-in via Supabase's OAuth broker (PKCE). Opens the provider's
  * consent page, then exchanges the returned code for a session. The provider's
@@ -191,7 +287,7 @@ const PROVIDER_SCOPES = {
  */
 export async function signInWithOAuth(provider: 'google' | 'github' | 'linkedin'): Promise<'signed-in' | 'cancelled'> {
   if (!supabase) throw new Error('Supabase not configured');
-  const redirectTo = makeRedirectUri({ scheme: 'network', path: 'auth-callback' });
+  const redirectTo = oauthRedirectTo();
 
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: PROVIDER_MAP[provider],
@@ -199,12 +295,12 @@ export async function signInWithOAuth(provider: 'google' | 'github' | 'linkedin'
   });
   if (error) throw error;
   if (!data?.url) throw new Error(`${provider} sign-in did not return an authorization URL`);
+  if (isLocalhostUrl(data.url)) throw new Error(LOCALHOST_REDIRECT_HINT);
 
-  const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+  const result = await promptOAuth(data.url);
   if (result.type !== 'success' || !result.url) return 'cancelled';
 
-  const { queryParams } = Linking.parse(result.url);
-  const code = typeof queryParams?.code === 'string' ? queryParams.code : undefined;
+  const code = authCodeFromUrl(result.url);
   if (!code) throw new Error('No authorization code in the callback');
 
   const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
@@ -250,14 +346,19 @@ export async function signOutSupabase(): Promise<void> {
 }
 
 /** Subscribe to sign-in/sign-out; returns an unsubscribe function. */
-export function onAuthChange(handler: (user: User | null) => void): () => void {
+export function onAuthChange(handler: (user: User | null, event: string) => void): () => void {
   if (!supabase) return () => {};
-  const { data } = supabase.auth.onAuthStateChange(async (_event, session) => {
+  // Never `await` inside this callback — supabase-js holds an auth lock while it
+  // runs, and an async body deadlocks getSession() on startup.
+  const { data } = supabase.auth.onAuthStateChange((event, session) => {
     if (!session?.user) {
-      handler(null);
+      handler(null, event);
       return;
     }
-    handler(await fetchProfile(session.user.id, session.user));
+    const authUser = session.user;
+    void fetchProfile(authUser.id, authUser).then((profile) => {
+      handler(profile ?? userFromAuthUser(authUser), event);
+    });
   });
   return () => data.subscription.unsubscribe();
 }

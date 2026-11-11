@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ConnectionRow } from '@/components/connection-row';
 import { Avatar } from '@/components/ui/avatar';
@@ -13,6 +13,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import { CONNECTIONS } from '@/data/mock';
 import type { Connection } from '@/data/types';
+import { useTabRoot } from '@/hooks/use-tab-root';
 import { useTheme } from '@/hooks/use-theme';
 import { getConnections, setConnectionStatus } from '@/services/data/connections';
 
@@ -34,6 +35,8 @@ export default function Connections() {
   const router = useRouter();
   const { user } = useAuth();
   const [items, setItems] = useState<Connection[]>(CONNECTIONS);
+  const scrollRef = useRef<ScrollView>(null);
+  useTabRoot(scrollRef);
 
   // Refetch every time the tab gains focus, so connections made on Discover
   // show up when you switch back here (tab screens stay mounted).
@@ -63,7 +66,7 @@ export default function Connections() {
   };
 
   return (
-    <Screen scroll>
+    <Screen scroll scrollRef={scrollRef}>
       <View style={styles.titleRow}>
         <AppText variant="title1" rounded style={styles.flex}>
           Your network

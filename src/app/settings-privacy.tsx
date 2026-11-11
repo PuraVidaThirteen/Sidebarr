@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Redirect, useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { type Href, Redirect, useRouter } from 'expo-router';
+import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Card } from '@/components/ui/card';
@@ -12,7 +12,7 @@ import { useTheme } from '@/hooks/use-theme';
 export default function PrivacySettings() {
   const theme = useTheme();
   const router = useRouter();
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, deleteAccount } = useAuth();
 
   if (!user) return <Redirect href="/(auth)/welcome" />;
   const discoverable = user.discoverable ?? true;
@@ -49,6 +49,47 @@ export default function PrivacySettings() {
         <AppText variant="footnote" tone="tertiary" style={styles.note}>
           Your existing connections always keep access to your profile.
         </AppText>
+
+        <Card padded>
+          <Pressable
+            onPress={() =>
+              Alert.alert(
+                'Delete account',
+                'This permanently deletes your profile, messages, and connections. This cannot be undone.',
+                [
+                  { text: 'Cancel', style: 'cancel' },
+                  {
+                    text: 'Delete account',
+                    style: 'destructive',
+                    onPress: () => {
+                      deleteAccount().catch((error: Error) =>
+                        Alert.alert('Could not delete account', error.message || 'Try again in a moment.'),
+                      );
+                    },
+                  },
+                ],
+              )
+            }
+            accessibilityRole="button">
+            <AppText variant="callout" color={theme.accent}>
+              Delete account
+            </AppText>
+            <AppText variant="footnote" tone="secondary" style={styles.desc}>
+              Removes your profile, messages, and sign-in from Sidebarr.
+            </AppText>
+          </Pressable>
+        </Card>
+
+        <Pressable onPress={() => router.push('/legal/privacy' as Href)} hitSlop={8}>
+          <AppText variant="footnote" tone="primary">
+            Read the full Privacy Policy
+          </AppText>
+        </Pressable>
+        <Pressable onPress={() => router.push('/legal/terms' as Href)} hitSlop={8}>
+          <AppText variant="footnote" tone="primary">
+            Terms of Service
+          </AppText>
+        </Pressable>
       </View>
     </SafeAreaView>
   );

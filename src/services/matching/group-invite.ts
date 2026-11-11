@@ -51,14 +51,25 @@ export function draftGroupInvite(user: User, people: Person[], event: NetworkEve
     `Hi ${names} — ${me} here.`,
     `${names} 👋 — ${me} here.`,
   ];
-  const pitch = theme
-    ? `Since we're all into ${theme}, I thought "${event.title}" (${when}${where ? ` · ${where}` : ''}) would be a great one to hit together.`
-    : `"${event.title}" is happening ${when}${where ? ` at ${where}` : ''} and I thought it'd be a great one for us to go to together.`;
-  const asks = [
-    `Who's in? Figured we could meet up beforehand.`,
-    `Want to go as a group? Happy to grab tickets.`,
-    `Should we make it a plan? Would be fun to go together.`,
-  ];
+  const hosted = event.source === 'network';
+  const pitch = hosted
+    ? theme
+      ? `I'm putting together a small ${theme} gathering — "${event.title}" (${when}${where ? ` · ${where}` : ''}). Thought of you.`
+      : `I'm putting together "${event.title}" (${when}${where ? ` · ${where}` : ''}). Thought of you.`
+    : theme
+      ? `Since we're all into ${theme}, I thought "${event.title}" (${when}${where ? ` · ${where}` : ''}) would be a great one to hit together.`
+      : `"${event.title}" is happening ${when}${where ? ` at ${where}` : ''} and I thought it'd be a great one for us to go to together.`;
+  const asks = hosted
+    ? [
+        `Can you make it? Reply here and we'll lock it.`,
+        `Would love you there — reply in this chat if you're in.`,
+        `If it works, say so here and we'll set the table.`,
+      ]
+    : [
+        `Who's in? Figured we could meet up beforehand.`,
+        `Want to go as a group? Happy to grab tickets.`,
+        `Should we make it a plan? Would be fun to go together.`,
+      ];
 
   const v = variant % openers.length;
   return `${openers[v]} ${pitch} ${asks[variant % asks.length]}`;

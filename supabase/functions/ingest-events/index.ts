@@ -59,6 +59,47 @@ const KEEP_NETWORKING =
 const DROP_NOISE =
   /\b(concert|festival|tour dates|comedy|stand-?up|movie screening|nba|nfl|mlb|nhl|soccer|premier league|theatre|theater|rave|music festival|wrestling|circus)\b/i;
 
+const FOCUS_RULES: { label: string; aliases: string[]; keywords: string[] }[] = [
+  { label: 'AI / ML', aliases: ['ai / ml', 'ai/ml', 'ai', 'a.i.', 'ml'], keywords: ['artificial intelligence', 'machine learning', 'deep learning', 'neural', 'generative ai', 'genai', 'openai', 'anthropic', 'chatgpt', 'claude', 'mistral', 'copilot', 'llm', 'gpt'] },
+  { label: 'Fintech', aliases: ['fintech', 'finance'], keywords: ['fintech', 'finance', 'banking', 'payments'] },
+  { label: 'Design', aliases: ['design', 'designers'], keywords: ['design', 'figma', 'ux ', ' ui'] },
+  { label: 'Founders', aliases: ['founders', 'founder'], keywords: ['founder', 'startup', 'ceo', 'co-founder', 'cofounder'] },
+  { label: 'Product', aliases: ['product'], keywords: ['product manager', 'product lead', 'product '] },
+  { label: 'Growth', aliases: ['growth', 'go-to-market'], keywords: ['growth', 'gtm', 'go-to-market'] },
+  { label: 'Web3', aliases: ['web3', 'crypto'], keywords: ['web3', 'crypto', 'nft', 'blockchain', 'defi'] },
+  { label: 'Climate', aliases: ['climate'], keywords: ['climate', 'sustainability'] },
+  { label: 'Healthtech', aliases: ['healthtech', 'health'], keywords: ['healthtech', 'biotech', 'medtech', 'healthcare'] },
+  { label: 'Marketing', aliases: ['marketing'], keywords: ['marketing', 'brand'] },
+  { label: 'Engineering', aliases: ['engineering', 'engineers'], keywords: ['engineer', 'developer', 'infra', 'devops'] },
+  { label: 'Investing', aliases: ['investing', 'investors'], keywords: ['investor', 'venture', ' vc', 'angel'] },
+  { label: 'Sales', aliases: ['sales'], keywords: ['sales'] },
+  { label: 'Community', aliases: ['community'], keywords: ['community', 'meetup', 'mixer', 'networking'] },
+];
+const SOURCE_NOISE = new Set(['luma', 'eventbrite', 'networking', 'network', 'discovery']);
+
+function wordHit(blob: string, keyword: string): boolean {
+  const k = keyword.trim().toLowerCase();
+  if (k.length <= 4 || k.includes('.')) {
+    const token = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(?:^|[^a-z0-9])${token}(?:[^a-z0-9]|$)`, 'i').test(blob);
+  }
+  return blob.includes(k);
+}
+
+function inferFocusTags(title: string, host: string, tags: string[] = []): string[] {
+  const stored = tags.filter((t) => !SOURCE_NOISE.has(t.trim().toLowerCase()));
+  const blob = `${title} ${host} ${stored.join(' ')}`.toLowerCase();
+  const found: string[] = [];
+  for (const rule of FOCUS_RULES) {
+    const hit =
+      stored.some((t) => rule.aliases.includes(t.trim().toLowerCase()) || t.trim().toLowerCase() === rule.label.toLowerCase()) ||
+      rule.keywords.some((k) => wordHit(blob, k)) ||
+      rule.aliases.some((a) => wordHit(blob, a));
+    if (hit) found.push(rule.label);
+  }
+  return found;
+}
+
 function csvEnv(name: string, fallback: string): string[] {
   return (Deno.env.get(name) ?? fallback)
     .split(',')
@@ -109,12 +150,16 @@ function lumaToRow(entry: any): EventRow | null {
 
 async function upsert(supabase: SupabaseClient, rows: EventRow[]): Promise<number> {
   if (!rows.length) return 0;
-  const { error } = await supabase.from('events').upsert(rows, {
+  const tagged = rows.map((row) => {
+    const inferred = inferFocusTags(row.title, row.host, row.tags);
+    return { ...row, tags: inferred.length ? inferred : [] };
+  });
+  const { error } = await supabase.from('events').upsert(tagged, {
     onConflict: 'source,source_id',
     ignoreDuplicates: false,
   });
   if (error) throw new Error(error.message);
-  return rows.length;
+  return tagged.length;
 }
 
 // ---------------------------------------------------------------------------
@@ -205,6 +250,9 @@ async function fetchUnofficialLuma(): Promise<EventRow[]> {
         if (DROP_NOISE.test(blob)) continue;
         seen.add(row.source_id);
         if (place && !row.city) row.city = place.city;
+        if (category === 'ai' && !row.tags.includes('AI / ML')) {
+          row.tags = ['AI / ML', ...row.tags.filter((t) => t !== 'Luma')];
+        }
         out.push(row);
       }
     }
@@ -417,7 +465,7 @@ async function importEventbrite(url: string): Promise<EventRow[]> {
       ];
     }
   }
-  const page = await fetch(url, { headers: { 'User-Agent': 'NetworkApp/1.0 (event-import)' } });
+  const page = await fetch(url, { headers: { 'User-Agent': 'Gather/1.0 (event-import)' } });
   if (!page.ok) throw new Error(`Could not open that Eventbrite page (${page.status}).`);
   const row = eventFromJsonLd(await page.text(), 'eventbrite', id, url);
   if (!row) throw new Error('Could not read that Eventbrite event. Try a public event page.');

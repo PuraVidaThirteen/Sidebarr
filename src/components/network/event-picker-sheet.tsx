@@ -13,15 +13,19 @@ function eventDate(iso: string): string {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
-/** Bottom sheet to pick the event for a group invite. */
+/** Bottom sheet to pick an event (group invite, or leftover orbit events). */
 export function EventPickerSheet({
   visible,
   events,
+  title = 'Which event?',
+  emptyLabel = 'No upcoming events to invite to yet.',
   onPick,
   onClose,
 }: {
   visible: boolean;
   events: NetworkEvent[];
+  title?: string;
+  emptyLabel?: string;
   onPick: (e: NetworkEvent) => void;
   onClose: () => void;
 }) {
@@ -34,7 +38,7 @@ export function EventPickerSheet({
       <View style={[styles.sheet, { backgroundColor: theme.surfaceElevated, paddingBottom: insets.bottom + Spacing.lg }]}>
         <View style={[styles.grabber, { backgroundColor: theme.border }]} />
         <AppText variant="headline" style={styles.title}>
-          Which event?
+          {title}
         </AppText>
         <FlatList
           data={events}
@@ -59,7 +63,7 @@ export function EventPickerSheet({
           )}
           ListEmptyComponent={
             <AppText variant="subhead" tone="tertiary" center style={styles.empty}>
-              No upcoming events to invite to yet.
+              {emptyLabel}
             </AppText>
           }
         />

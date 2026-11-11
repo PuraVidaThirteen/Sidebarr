@@ -1,11 +1,12 @@
-import { Redirect, Stack } from 'expo-router';
+import { type Href, Redirect, Stack } from 'expo-router';
 
 import { useAuth } from '@/context/auth';
 
 export default function AuthLayout() {
   const { user } = useAuth();
 
-  // Already signed in — never show auth screens.
+  // Already signed in — new accounts finish setup, returning accounts enter the app.
+  if (user?.setupRequired) return <Redirect href={'/onboarding' as Href} />;
   if (user) return <Redirect href="/(app)/discover" />;
 
   return (

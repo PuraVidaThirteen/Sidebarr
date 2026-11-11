@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AssemblyHeader } from '@/components/brand/assembly-header';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { AppText } from '@/components/ui/text';
@@ -57,6 +58,7 @@ export function GroupInviteModal({
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Dismiss" />
         <View style={[styles.sheet, { backgroundColor: theme.surfaceElevated, paddingBottom: insets.bottom + Spacing.lg }]}>
           <View style={[styles.grabber, { backgroundColor: theme.border }]} />
+          <AssemblyHeader compact />
 
           <View style={styles.head}>
             <View style={styles.flex}>

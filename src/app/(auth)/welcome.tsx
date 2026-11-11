@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LogoMark } from '@/components/brand/logo';
 import { Button } from '@/components/ui/button';
+import { LegalBlurb } from '@/components/auth/legal-blurb';
 import { AppText } from '@/components/ui/text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -25,6 +26,11 @@ const HIGHLIGHTS: { icon: keyof typeof Ionicons.glyphMap; title: string; body: s
     icon: 'people',
     title: 'Relationships, not contacts',
     body: 'Turn a hello into a real, lasting professional connection.',
+  },
+  {
+    icon: 'school-outline',
+    title: 'Ask an expert',
+    body: 'State a specific problem. People who know that subject can answer.',
   },
 ];
 
@@ -46,14 +52,14 @@ export default function Welcome() {
               Networking,{'\n'}reimagined.
             </AppText>
             <AppText variant="body" color="rgba(255,255,255,0.9)" style={styles.heroSub}>
-              Network brings the people, events and conversations that grow your career into one place.
+              Sidebarr brings the people, events and conversations that grow your career into one place.
             </AppText>
           </View>
         </SafeAreaView>
       </LinearGradient>
 
       <SafeAreaView edges={['bottom']} style={styles.body}>
-        <View style={styles.highlights}>
+        <ScrollView style={styles.flex} contentContainerStyle={styles.highlights} showsVerticalScrollIndicator={false}>
           {HIGHLIGHTS.map((h) => (
             <View key={h.title} style={styles.highlight}>
               <View style={[styles.iconBadge, { backgroundColor: theme.primarySoft }]}>
@@ -67,13 +73,27 @@ export default function Welcome() {
               </View>
             </View>
           ))}
-        </View>
+        </ScrollView>
 
         <View style={styles.cta}>
-          <Button label="Get started" icon="arrow-forward" onPress={() => router.push('/(auth)/sign-in')} />
-          <AppText variant="footnote" tone="tertiary" center style={styles.legal}>
-            By continuing you agree to our Terms & Privacy Policy.
-          </AppText>
+          <Button
+            label="Get started"
+            icon="arrow-forward"
+            onPress={() => router.push({ pathname: '/(auth)/sign-in', params: { mode: 'signup' } })}
+          />
+          <Pressable
+            onPress={() => router.push({ pathname: '/(auth)/sign-in', params: { mode: 'login' } })}
+            hitSlop={8}
+            accessibilityRole="link"
+            accessibilityLabel="Log in to an existing account">
+            <AppText variant="footnote" tone="tertiary" center>
+              Already have an account?{' '}
+              <AppText variant="footnote" tone="primary">
+                Log in
+              </AppText>
+            </AppText>
+          </Pressable>
+          <LegalBlurb />
         </View>
       </SafeAreaView>
     </View>
@@ -92,7 +112,8 @@ const styles = StyleSheet.create({
   heroTitle: { marginTop: Spacing.xl },
   heroSub: { marginTop: Spacing.md, maxWidth: 340 },
   body: { flex: 1, justifyContent: 'space-between', paddingHorizontal: Spacing.xl },
-  highlights: { gap: Spacing.xl, paddingTop: Spacing.xxxl },
+  flex: { flex: 1 },
+  highlights: { gap: Spacing.xl, paddingTop: Spacing.xxxl, paddingBottom: Spacing.lg },
   highlight: { flexDirection: 'row', gap: Spacing.lg, alignItems: 'flex-start' },
   iconBadge: {
     width: 44,
@@ -101,8 +122,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  flex: { flex: 1 },
   highlightBody: { marginTop: 2 },
   cta: { paddingBottom: Spacing.lg, gap: Spacing.md },
-  legal: { marginTop: Spacing.xs, paddingHorizontal: Spacing.xl },
 });

@@ -19,17 +19,25 @@ export type PlaceSuggestion = {
   id: string;
   /** Canonical, standardized value shown and stored (e.g. "Austin, Texas, United States"). */
   label: string;
+  /** POI / venue name without the city suffix, when known. */
+  name?: string;
+  /** Canonical city string extracted from a venue result. */
+  city?: string;
 };
 
 type PhotonFeature = {
   properties?: {
     name?: string;
     city?: string;
+    street?: string;
+    housenumber?: string;
     county?: string;
     state?: string;
     country?: string;
     countrycode?: string;
     osm_id?: number | string;
+    osm_key?: string;
+    osm_value?: string;
     type?: string;
   };
 };
@@ -72,6 +80,56 @@ export async function searchPlaces(query: string, signal?: AbortSignal): Promise
   } catch {
     if (signal?.aborted) return [];
     return filterFallback(q);
+  }
+}
+
+function formatVenue(p: NonNullable<PhotonFeature['properties']>): PlaceSuggestion | null {
+  const name = p.name?.trim();
+  if (!name) return null;
+  const kind = (p.type ?? '').toLowerCase();
+  const key = (p.osm_key ?? '').toLowerCase();
+  if (key === 'place' || ['city', 'town', 'village', 'state', 'county', 'country', 'district'].includes(kind)) {
+    return null;
+  }
+  const cityParts = [p.city && p.city !== name ? p.city : null, p.state, p.country].filter(Boolean) as string[];
+  const city = cityParts.join(', ');
+  const street = [p.housenumber, p.street].filter(Boolean).join(' ');
+  const extras = [street, city].filter(Boolean).join(', ');
+  const label = extras ? `${name}, ${extras}` : name;
+  return { id: String(p.osm_id ?? label), label, name, city };
+}
+
+/**
+ * Type-ahead for a specific venue (cafe, office, park). Biased toward `near`
+ * when the gathering already has a city. Falls back to [] so the field still
+ * accepts free text if Photon is down — we never invent a place.
+ */
+export async function searchVenues(
+  query: string,
+  opts?: { near?: string; signal?: AbortSignal },
+): Promise<PlaceSuggestion[]> {
+  const q = query.trim();
+  if (q.length < 2) return [];
+  const cityHint = opts?.near?.split(',')[0]?.trim();
+  const search = cityHint && !q.toLowerCase().includes(cityHint.toLowerCase()) ? `${q} ${cityHint}` : q;
+
+  try {
+    const url = `${PHOTON_URL}?q=${encodeURIComponent(search)}&limit=8&lang=en`;
+    const res = await fetch(url, { signal: opts?.signal });
+    if (!res.ok) throw new Error(`photon ${res.status}`);
+    const json = (await res.json()) as { features?: PhotonFeature[] };
+    const seen = new Set<string>();
+    const out: PlaceSuggestion[] = [];
+    for (const f of json.features ?? []) {
+      const place = f.properties ? formatVenue(f.properties) : null;
+      if (!place || seen.has(place.label.toLowerCase())) continue;
+      seen.add(place.label.toLowerCase());
+      out.push(place);
+    }
+    return out;
+  } catch {
+    if (opts?.signal?.aborted) return [];
+    return [];
   }
 }
 

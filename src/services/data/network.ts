@@ -40,6 +40,5 @@ export async function getNetworkPeople(): Promise<NetworkMember[]> {
     if (!byId.has(p.id)) byId.set(p.id, { person: p, tie: 'suggested' });
   });
 
-  const members = [...byId.values()];
-  return members.length > 0 ? members : PEOPLE.map((p) => ({ person: p, tie: 'suggested' as NetworkTie }));
+  return [...byId.values()];
 }
