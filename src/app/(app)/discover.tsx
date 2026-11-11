@@ -11,7 +11,7 @@ import { AppText } from '@/components/ui/text';
 import { Tag } from '@/components/ui/tag';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
-import { INTEREST_POOL, PEOPLE } from '@/data/mock';
+import { INTEREST_POOL } from '@/data/mock';
 import type { Person } from '@/data/types';
 import { useTabRoot } from '@/hooks/use-tab-root';
 import { useTheme } from '@/hooks/use-theme';
@@ -34,7 +34,7 @@ export default function Discover() {
   const [filter, setFilter] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const [connected, setConnected] = useState<Set<string>>(new Set());
-  const [candidates, setCandidates] = useState<Person[]>(PEOPLE);
+  const [candidates, setCandidates] = useState<Person[]>([]);
   const [aiRanked, setAiRanked] = useState<Person[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [connectTarget, setConnectTarget] = useState<Person | null>(null);
@@ -45,7 +45,7 @@ export default function Discover() {
     let active = true;
     getCandidates()
       .then((data) => active && setCandidates(data))
-      .catch(() => active && setCandidates(PEOPLE)) // fall back to mock on error
+      .catch(() => active && setCandidates([]))
       .finally(() => active && setLoading(false));
     return () => {
       active = false;

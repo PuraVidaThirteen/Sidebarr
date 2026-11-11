@@ -10,7 +10,7 @@ import { TextField } from '@/components/ui/text-field';
 import { AppText } from '@/components/ui/text';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
-import { authIntent, emailAuthError } from '@/services/auth/account';
+import { authIntent, emailAuthError, passwordAuthError } from '@/services/auth/account';
 import { useTheme } from '@/hooks/use-theme';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -21,17 +21,23 @@ export default function EmailAuth() {
   const { mode: modeParam } = useLocalSearchParams<{ mode?: string }>();
   const mode = authIntent(modeParam);
   const signingUp = mode === 'signup';
-  const { signInWithEmail, sendEmailCode, emailIsLive, pending } = useAuth();
+  const { signInWithEmail, signInWithPassword, sendEmailCode, emailIsLive, pending } = useAuth();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const valid = useMemo(() => EMAIL_RE.test(email.trim()), [email]);
+  const usingPassword = !signingUp && password.trim().length > 0;
 
   const submit = async () => {
     if (!valid || pending) return;
     setError(null);
     try {
+      if (usingPassword) {
+        await signInWithPassword(email.trim(), password);
+        return;
+      }
       if (emailIsLive) {
         await sendEmailCode(email.trim(), signingUp ? name : undefined, { create: signingUp });
         router.push({ pathname: '/(auth)/verify', params: { email: email.trim(), mode } });
@@ -40,7 +46,7 @@ export default function EmailAuth() {
       }
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Something went wrong. Try again.';
-      setError(emailAuthError(message, mode));
+      setError(usingPassword ? passwordAuthError(message) : emailAuthError(message, mode));
     }
   };
 
@@ -63,7 +69,7 @@ export default function EmailAuth() {
           <AppText variant="body" tone="secondary" style={styles.sub}>
             {signingUp
               ? "We'll email you a code, then walk you through a short setup."
-              : "We'll email a code to an account that already exists. New here? Go back and choose Get started."}
+              : 'Enter the password if this account has one. Otherwise we will email a code. New here? Go back and choose Get started.'}
           </AppText>
 
           <View style={styles.form}>
@@ -92,6 +98,21 @@ export default function EmailAuth() {
               returnKeyType="go"
               onSubmitEditing={submit}
             />
+            {signingUp ? null : (
+              <TextField
+                label="Password"
+                icon="lock-closed-outline"
+                placeholder="Leave blank to get a code"
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="current-password"
+                value={password}
+                onChangeText={setPassword}
+                returnKeyType="go"
+                onSubmitEditing={submit}
+              />
+            )}
             {error ? (
               <AppText variant="footnote" tone="accent">
                 {error}
@@ -102,7 +123,7 @@ export default function EmailAuth() {
 
         <View style={styles.footer}>
           <Button
-            label={signingUp ? 'Create account' : 'Send login code'}
+            label={signingUp ? 'Create account' : usingPassword ? 'Log in' : 'Send login code'}
             icon="arrow-forward"
             loading={pending === 'email'}
             disabled={!valid}

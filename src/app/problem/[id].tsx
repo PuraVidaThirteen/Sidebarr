@@ -20,27 +20,18 @@ import { Tag } from '@/components/ui/tag';
 import { AppText } from '@/components/ui/text';
 import { MaxContentWidth, Radius, Spacing, Type } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
-import type { ExpertBooking, ExpertClaim, ExpertProblem, ExpertReply } from '@/data/types';
+import type { ExpertClaim, ExpertProblem, ExpertReply } from '@/data/types';
 import { useTheme } from '@/hooks/use-theme';
+import { SafetyButton } from '@/components/safety/report-block';
 import {
   answerProblem,
-  bookSession,
   getExpertProblem,
   getMyClaim,
-  listMyBookings,
   listReplies,
   onExpertsChanged,
   snapshotFor,
 } from '@/services/data/experts';
-import { payForSession } from '@/services/payments/session';
-import {
-  describeSessionGate,
-  EXPERT_SHARE_CENTS,
-  formatUsd,
-  PLATFORM_SHARE_CENTS,
-  SESSION_MINUTES,
-  SESSION_PRICE_CENTS,
-} from '@/services/matching/expert-gate';
+import { describeSessionGate } from '@/services/matching/expert-gate';
 import { timeAgo } from '@/utils/format';
 
 const MAX_BODY = 600;
@@ -60,12 +51,9 @@ export default function ProblemDetail() {
   const [problem, setProblem] = useState<ExpertProblem | null>(null);
   const [replies, setReplies] = useState<ExpertReply[]>([]);
   const [claim, setClaim] = useState<ExpertClaim | null>(null);
-  const [bookings, setBookings] = useState<ExpertBooking[]>([]);
   const [loading, setLoading] = useState(true);
   const [body, setBody] = useState('');
   const [posting, setPosting] = useState(false);
-  const [confirmingId, setConfirmingId] = useState<string | null>(null);
-  const [bookingId, setBookingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -76,14 +64,12 @@ export default function ProblemDetail() {
       setLoading(false);
       return;
     }
-    const [voices, mine, booked] = await Promise.all([
+    const [voices, mine] = await Promise.all([
       listReplies(row.id),
       getMyClaim(user.id, row.subject),
-      listMyBookings(user.id),
     ]);
     setReplies(voices);
     setClaim(mine);
-    setBookings(booked);
     setLoading(false);
   }, [problemId, user]);
 
@@ -106,27 +92,6 @@ export default function ProblemDetail() {
       setError(errorMessage(e, 'Could not post that answer.'));
     } finally {
       setPosting(false);
-    }
-  };
-
-  const confirmBooking = async (reply: ExpertReply) => {
-    if (!user || !problem || bookingId) return;
-    setBookingId(reply.id);
-    setError(null);
-    try {
-      await payForSession({
-        replyId: reply.id,
-        problemId: problem.id,
-        expertId: reply.expertId,
-        expertName: reply.name,
-      });
-      await bookSession({ replyId: reply.id, askerId: user.id });
-      setConfirmingId(null);
-    } catch (e) {
-      const message = errorMessage(e, 'Could not take payment.');
-      if (message !== 'Payment canceled.') setError(message);
-    } finally {
-      setBookingId(null);
     }
   };
 
@@ -159,7 +124,20 @@ export default function ProblemDetail() {
           <Ionicons name="chevron-back" size={26} color={theme.text} />
         </Pressable>
         <Tag label={problem.subject} tone="primary" />
-        <View style={styles.headerSpacer} />
+        {problem.authorId === user.id ? (
+          <View style={styles.headerSpacer} />
+        ) : (
+          <SafetyButton
+            color={theme.textSecondary}
+            target={{
+              name: problem.authorName,
+              userId: problem.authorId,
+              targetType: 'problem',
+              targetId: problem.id,
+              onBlocked: () => router.back(),
+            }}
+          />
+        )}
       </View>
 
       <KeyboardAvoidingView
@@ -193,9 +171,7 @@ export default function ProblemDetail() {
             </AppText>
           ) : (
             replies.map((reply) => {
-              const booked = bookings.some((b) => b.replyId === reply.id);
               const mine = reply.expertId === user.id;
-              const confirming = confirmingId === reply.id;
               return (
                 <Card key={reply.id} padded style={styles.reply}>
                   <View style={styles.who}>
@@ -206,37 +182,19 @@ export default function ProblemDetail() {
                         Expert · {reply.headline}
                       </AppText>
                     </View>
+                    {mine ? null : (
+                      <SafetyButton
+                        color={theme.textTertiary}
+                        target={{
+                          name: reply.name,
+                          userId: reply.expertId,
+                          targetType: 'problem',
+                          targetId: reply.id,
+                        }}
+                      />
+                    )}
                   </View>
                   <AppText variant="body">{reply.body}</AppText>
-                  {mine ? null : booked ? (
-                    <AppText variant="footnote" tone="primary">
-                      Booked · {SESSION_MINUTES} minutes · {formatUsd(SESSION_PRICE_CENTS)}
-                    </AppText>
-                  ) : gate.open && confirming ? (
-                    <View style={styles.confirm}>
-                      <AppText variant="footnote" tone="secondary">
-                        You pay {formatUsd(SESSION_PRICE_CENTS)} with Apple Pay, Google Pay, or a card.{' '}
-                        {reply.name.split(' ')[0]} receives {formatUsd(EXPERT_SHARE_CENTS)}. Sidebarr keeps{' '}
-                        {formatUsd(PLATFORM_SHARE_CENTS)}, and the card fee comes out of that.
-                      </AppText>
-                      <Button
-                        label={`Pay ${formatUsd(SESSION_PRICE_CENTS)}`}
-                        icon="card-outline"
-                        loading={bookingId === reply.id}
-                        onPress={() => confirmBooking(reply)}
-                      />
-                      <Button label="Cancel" variant="ghost" onPress={() => setConfirmingId(null)} />
-                    </View>
-                  ) : gate.open ? (
-                    <Button
-                      label={`Book ${SESSION_MINUTES} minutes · ${formatUsd(SESSION_PRICE_CENTS)}`}
-                      icon="calendar-outline"
-                      onPress={() => {
-                        setError(null);
-                        setConfirmingId(reply.id);
-                      }}
-                    />
-                  ) : null}
                 </Card>
               );
             })

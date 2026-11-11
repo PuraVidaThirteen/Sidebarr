@@ -6,6 +6,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConnectIntroModal } from '@/components/connect-intro-modal';
+import { SafetyButton } from '@/components/safety/report-block';
 import { OutlineSections } from '@/components/profile/outline';
 import { PersonRelevanceRadar } from '@/components/network/person-relevance-radar';
 import { MatchBadge } from '@/components/person-card';
@@ -102,9 +103,20 @@ export default function PersonDetail() {
             <Pressable onPress={() => router.back()} style={styles.navBtn} accessibilityLabel="Back">
               <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
             </Pressable>
-            <Pressable style={styles.navBtn} accessibilityLabel="Share">
-              <Ionicons name="share-outline" size={20} color="#FFFFFF" />
-            </Pressable>
+            {user && user.id !== person.id ? (
+              <SafetyButton
+                color="#FFFFFF"
+                target={{
+                  name: person.name,
+                  userId: person.id,
+                  targetType: 'profile',
+                  targetId: person.id,
+                  onBlocked: () => router.back(),
+                }}
+              />
+            ) : (
+              <View style={styles.navBtn} />
+            )}
           </SafeAreaView>
         </View>
 

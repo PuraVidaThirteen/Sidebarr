@@ -137,7 +137,7 @@ export const PRIVACY_DOC: LegalDocument = {
     {
       heading: '6. Retention and deletion',
       body: [
-        `We keep account data while your account is active. To delete your account and associated profile data, email ${LEGAL_CONTACT_EMAIL} from the address on your account. We may retain limited records as required by law or to resolve disputes.`,
+        `We keep account data while your account is active. Delete your account in the app from Profile or Privacy. That removes your profile, messages, and sign-in. You can also email ${LEGAL_CONTACT_EMAIL} from the address on your account. We may retain limited records as required by law or to resolve disputes.`,
       ],
     },
     {

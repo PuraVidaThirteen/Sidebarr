@@ -30,7 +30,7 @@ const HIGHLIGHTS: { icon: keyof typeof Ionicons.glyphMap; title: string; body: s
   {
     icon: 'school-outline',
     title: 'Ask an expert',
-    body: 'State a specific problem. People who know that subject answer, and you can book time with the one who helps.',
+    body: 'State a specific problem. People who know that subject can answer.',
   },
 ];
 

@@ -63,7 +63,7 @@ function Row({
 export default function Profile() {
   const theme = useTheme();
   const router = useRouter();
-  const { user, signOut } = useAuth();
+  const { user, signOut, deleteAccount } = useAuth();
   if (!user) return null;
   const provider = PROVIDER_META[user.provider] ?? PROVIDER_META.email;
 
@@ -83,6 +83,25 @@ export default function Profile() {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Sign out', style: 'destructive', onPress: () => signOut() },
     ]);
+  };
+
+  const confirmDelete = () => {
+    Alert.alert(
+      'Delete account',
+      'This permanently deletes your profile, messages, and connections. This cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete account',
+          style: 'destructive',
+          onPress: () => {
+            deleteAccount().catch((error: Error) =>
+              Alert.alert('Could not delete account', error.message || 'Try again in a moment.'),
+            );
+          },
+        },
+      ],
+    );
   };
 
   return (
@@ -243,6 +262,8 @@ export default function Profile() {
             <Row icon="help-circle-outline" label="Help & support" onPress={openSupport} />
             <View style={[styles.rowDivider, { backgroundColor: theme.border }]} />
             <Row icon="log-out-outline" label="Sign out" danger onPress={confirmSignOut} />
+            <View style={[styles.rowDivider, { backgroundColor: theme.border }]} />
+            <Row icon="trash-outline" label="Delete account" danger onPress={confirmDelete} />
           </Card>
 
           <AppText variant="caption" tone="tertiary" center style={styles.version}>

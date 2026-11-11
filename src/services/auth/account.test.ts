@@ -3,7 +3,15 @@
  *
  *   npx tsx src/services/auth/account.test.ts
  */
-import { authIntent, emailAuthError, isFirstSignIn, isPlaceholderName, needsSetup, sessionProvider } from './account';
+import {
+  authIntent,
+  emailAuthError,
+  isFirstSignIn,
+  isPlaceholderName,
+  needsSetup,
+  passwordAuthError,
+  sessionProvider,
+} from './account';
 
 let failed = 0;
 function check(name: string, ok: boolean): void {
@@ -34,6 +42,11 @@ check(
   emailAuthError('Signups not allowed for otp', 'login').includes('Get started'),
 );
 check('sign-up keeps the provider message', emailAuthError('Rate limit', 'signup') === 'Rate limit');
+check(
+  'wrong password is rewritten',
+  passwordAuthError('Invalid login credentials') === "That email and password didn't match.",
+);
+check('other password errors stay', passwordAuthError('Email not confirmed') === 'Email not confirmed');
 
 check(
   'latest identity wins over the original GitHub provider',

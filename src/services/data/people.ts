@@ -93,7 +93,7 @@ export async function getPersonById(id: string): Promise<Person | null> {
   if (error && outlineMissing(error.message)) {
     ({ data, error } = await supabase.from('profiles').select(PROFILE_COLS).eq('id', id).maybeSingle());
   }
-  if (error || !data) return personById(id) ?? null;
+  if (error || !data) return null;
   return rowToPerson(data as ProfileRow);
 }
 

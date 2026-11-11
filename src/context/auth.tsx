@@ -16,6 +16,7 @@ import { OAuthWebViewHost } from '@/components/auth/oauth-webview';
 import { emailOtpEnabled, socialEnabled } from '@/config/auth';
 import type { AuthProviderId, User } from '@/data/types';
 import { mockSignIn } from '@/services/auth/mock';
+import { deleteMyAccount } from '@/services/safety/moderation';
 import {
   currentUser as currentSupabaseUser,
   onAuthChange,
@@ -23,6 +24,7 @@ import {
   signInAnonymously as signInAnonymouslySvc,
   signInWithApple as signInWithAppleSvc,
   signInWithOAuth as signInWithOAuthSvc,
+  signInWithPassword as signInWithPasswordSvc,
   signOutSupabase,
   updateProfile,
   verifyEmailCode as verifyEmailCodeSvc,
@@ -51,7 +53,10 @@ type AuthContextValue = AuthState & {
   /** Real email OTP: send a code, then verify it. create=false is log-in only. */
   sendEmailCode: (email: string, name?: string, opts?: { create?: boolean }) => Promise<void>;
   verifyEmailCode: (email: string, code: string) => Promise<void>;
+  /** Email and password, for the removable App Review account. */
+  signInWithPassword: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  deleteAccount: () => Promise<void>;
   updateUser: (patch: Partial<User>) => void;
 };
 
@@ -224,8 +229,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [setLive]);
 
+  const signInWithPassword = useCallback(async (email: string, password: string) => {
+    setPending('email');
+    try {
+      const live = await signInWithPasswordSvc(email, password);
+      setLive(live);
+    } finally {
+      setPending(null);
+    }
+  }, [setLive]);
+
   const signOut = useCallback(async () => {
     if (source.current === 'live') await signOutSupabase();
+    setUser(null);
+    source.current = null;
+    await AsyncStorage.removeItem(STORAGE_KEY);
+    router.replace('/(auth)/welcome');
+  }, []);
+
+  const deleteAccount = useCallback(async () => {
+    await deleteMyAccount();
+    if (source.current === 'live') await signOutSupabase().catch(() => {});
     setUser(null);
     source.current = null;
     await AsyncStorage.removeItem(STORAGE_KEY);
@@ -252,10 +276,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signInWithEmail,
       sendEmailCode,
       verifyEmailCode,
+      signInWithPassword,
       signOut,
+      deleteAccount,
       updateUser,
     }),
-    [user, initializing, pending, signInWithProvider, signInWithEmail, sendEmailCode, verifyEmailCode, signOut, updateUser],
+    [user, initializing, pending, signInWithProvider, signInWithEmail, sendEmailCode, verifyEmailCode, signInWithPassword, signOut, deleteAccount, updateUser],
   );
 
   return (

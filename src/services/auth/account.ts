@@ -93,3 +93,12 @@ export function emailAuthError(message: string, intent: AuthIntent): string {
   }
   return message;
 }
+
+/** Password sign-in should not surface the raw provider error. */
+export function passwordAuthError(message: string): string {
+  const lower = message.toLowerCase();
+  if (lower.includes('invalid login') || lower.includes('invalid credentials')) {
+    return "That email and password didn't match.";
+  }
+  return message;
+}

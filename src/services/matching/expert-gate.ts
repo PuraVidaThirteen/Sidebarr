@@ -31,32 +31,17 @@ export function describeSessionGate(expertCount: number, answerCount: number): {
   detail: string;
 } {
   const gate = sessionGate(expertCount, answerCount);
-  const price = `${formatUsd(SESSION_PRICE_CENTS)} for ${SESSION_MINUTES} minutes`;
-  if (gate.open) {
-    return {
-      ...gate,
-      title: price,
-      detail: `The expert receives ${formatUsd(EXPERT_SHARE_CENTS)}. Sidebarr keeps ${formatUsd(PLATFORM_SHARE_CENTS)}.`,
-    };
-  }
   if (expertCount < 1) {
     return {
       ...gate,
       title: 'Waiting on an expert',
-      detail: 'Anyone can state a problem. Paid sessions open after an expert is admitted and three answers are in.',
-    };
-  }
-  if (gate.remaining === 1) {
-    return {
-      ...gate,
-      title: 'One more answer opens sessions',
-      detail: `Then a session is ${price}.`,
+      detail: 'Anyone can state a problem. Answers stay free.',
     };
   }
   return {
     ...gate,
-    title: `${gate.remaining} more answers open sessions`,
-    detail: `Then a session is ${price}.`,
+    title: 'Answers stay free',
+    detail: 'People who know this subject can answer. A paid session is not offered in this version.',
   };
 }
 
@@ -66,7 +51,7 @@ export function subjectChipLabel(snapshot: {
   expertCount: number;
   remaining: number;
 }): string {
-  if (snapshot.open) return `${snapshot.subject} · ${formatUsd(SESSION_PRICE_CENTS)}`;
+  if (snapshot.open) return snapshot.subject;
   if (snapshot.expertCount < 1) return `${snapshot.subject} · needs an expert`;
   if (snapshot.remaining === 1) return `${snapshot.subject} · 1 answer to go`;
   return `${snapshot.subject} · ${snapshot.remaining} answers to go`;

@@ -5,6 +5,7 @@ import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextIn
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LogoMark } from '@/components/brand/logo';
+import { openSafetyMenu } from '@/components/safety/report-block';
 import { Avatar } from '@/components/ui/avatar';
 import { AppText } from '@/components/ui/text';
 import { Radius, Spacing, Type } from '@/constants/theme';
@@ -129,7 +130,18 @@ export default function GroupChat() {
                       {sender?.name ?? 'Member'}
                     </AppText>
                   ) : null}
-                  <View
+                  <Pressable
+                    disabled={item.mine}
+                    onLongPress={() => {
+                      if (item.mine) return;
+                      openSafetyMenu({
+                        name: sender?.name ?? 'Member',
+                        userId: item.senderId,
+                        targetType: 'message',
+                        targetId: item.id,
+                        onBlocked: () => setMessages((prev) => prev.filter((m) => m.senderId !== item.senderId)),
+                      });
+                    }}
                     style={[
                       styles.bubble,
                       item.mine
@@ -139,7 +151,7 @@ export default function GroupChat() {
                     <AppText variant="body" color={item.mine ? theme.onPrimary : theme.text}>
                       {item.body}
                     </AppText>
-                  </View>
+                  </Pressable>
                 </View>
               </View>
             );

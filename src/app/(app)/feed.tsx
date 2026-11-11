@@ -5,6 +5,7 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Sty
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ReactionBar } from '@/components/reaction-bar';
+import { SafetyButton } from '@/components/safety/report-block';
 import { SwipeableRow } from '@/components/swipeable-row';
 import { Avatar } from '@/components/ui/avatar';
 import { AppText } from '@/components/ui/text';
@@ -246,6 +247,18 @@ export default function Feed() {
                   <AppText variant="caption" tone="tertiary" numberOfLines={1} style={styles.flex}>
                     {item.author.name} · {timeAgo(item.createdAt)}
                   </AppText>
+                  {item.mine ? null : (
+                    <SafetyButton
+                      color={theme.textTertiary}
+                      target={{
+                        name: item.author.name,
+                        userId: item.author.id,
+                        targetType: 'post',
+                        targetId: item.id,
+                        onBlocked: () => setPosts((prev) => prev.filter((p) => p.author.id !== item.author.id)),
+                      }}
+                    />
+                  )}
                   <Ionicons name="chatbubble-outline" size={13} color={theme.textTertiary} />
                   <AppText variant="caption" tone="tertiary">
                     {item.comments}

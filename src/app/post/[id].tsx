@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ReactionBar } from '@/components/reaction-bar';
+import { SafetyButton } from '@/components/safety/report-block';
 import { Avatar } from '@/components/ui/avatar';
 import { AppText } from '@/components/ui/text';
 import { Radius, Spacing, Type } from '@/constants/theme';
@@ -109,6 +110,18 @@ export default function PostDetail() {
         <AppText variant="headline" style={styles.flex}>
           Post
         </AppText>
+        {post && !post.mine ? (
+          <SafetyButton
+            color={theme.textSecondary}
+            target={{
+              name: post.author.name,
+              userId: post.author.id,
+              targetType: 'post',
+              targetId: post.id,
+              onBlocked: () => router.back(),
+            }}
+          />
+        ) : null}
       </View>
 
       <KeyboardAvoidingView

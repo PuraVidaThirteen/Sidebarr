@@ -10,7 +10,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.PuraVidaSoftware.Gather",
-      "buildNumber": "1",
+      "buildNumber": "9",
       "usesAppleSignIn": true,
       "icon": "./assets/expo.icon",
       "infoPlist": {

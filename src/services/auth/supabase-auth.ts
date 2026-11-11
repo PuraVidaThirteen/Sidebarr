@@ -175,6 +175,15 @@ export async function sendEmailCode(email: string, name?: string, opts?: { creat
   if (error) throw error;
 }
 
+async function resolveSignedInUser(authUser: SupabaseUser): Promise<User> {
+  for (let i = 0; i < 3; i++) {
+    const user = await fetchProfile(authUser.id, authUser);
+    if (user) return user;
+    await new Promise((r) => setTimeout(r, 400));
+  }
+  return userFromAuthUser(authUser);
+}
+
 /** Verify the emailed code; resolves to the signed-in user. */
 export async function verifyEmailCode(email: string, token: string): Promise<User> {
   if (!supabase) throw new Error('Supabase not configured');
@@ -182,24 +191,17 @@ export async function verifyEmailCode(email: string, token: string): Promise<Use
   if (error) throw error;
   const authUser = data.user;
   if (!authUser) throw new Error('Verification did not return a user');
-  // The signup trigger creates the profile; fetch it (retry briefly in case of lag).
-  for (let i = 0; i < 3; i++) {
-    const user = await fetchProfile(authUser.id, authUser);
-    if (user) return user;
-    await new Promise((r) => setTimeout(r, 400));
-  }
-  // Fallback: construct a minimal user so onboarding can proceed.
-  return {
-    id: authUser.id,
-    name: authUser.email?.split('@')[0] ?? 'New member',
-    headline: 'New to Network',
-    email: authUser.email ?? '',
-    avatar: null,
-    provider: 'email',
-    interests: [],
-    onboardedAt: null,
-    setupRequired: needsSetup(null, authUser.created_at, authUser.last_sign_in_at),
-  };
+  return resolveSignedInUser(authUser);
+}
+
+/** Email and password. Used by the removable App Review account. */
+export async function signInWithPassword(email: string, password: string): Promise<User> {
+  if (!supabase) throw new Error('Supabase not configured');
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) throw error;
+  const authUser = data.user;
+  if (!authUser) throw new Error('Sign-in did not return a user');
+  return resolveSignedInUser(authUser);
 }
 
 /** Persist profile edits (e.g. onboarding interests) to the DB. */
