@@ -8,6 +8,7 @@ import { AppText } from '../ui/text';
 /**
  * The Network mark: three nodes joined by links, evoking people connecting.
  * Drawn with plain views so it needs no SVG dependency.
+ * The App Store icon is rasterized from this same layout.
  */
 export function LogoMark({ size = 44 }: { size?: number }) {
   const theme = useTheme();
@@ -20,11 +21,9 @@ export function LogoMark({ size = 44 }: { size?: number }) {
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={[styles.mark, { width: size, height: size, borderRadius: size * 0.28 }]}>
-      {/* links */}
       <View style={[line, { width: size * 0.4, top: size * 0.34, left: size * 0.3, transform: [{ rotate: '52deg' }] }]} />
       <View style={[line, { width: size * 0.4, top: size * 0.34, left: size * 0.3, transform: [{ rotate: '-52deg' }] }]} />
       <View style={[line, { width: size * 0.34, top: size * 0.66, left: size * 0.33 }]} />
-      {/* nodes */}
       <View style={[styles.dot, { width: dot, height: dot, borderRadius: dot, top: size * 0.2, left: size * 0.42 }]} />
       <View style={[styles.dot, { width: dot, height: dot, borderRadius: dot, top: size * 0.58, left: size * 0.22 }]} />
       <View style={[styles.dot, { width: dot, height: dot, borderRadius: dot, top: size * 0.58, left: size * 0.62 }]} />

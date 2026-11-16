@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="sidebarr" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5B5BD6"/>
+      <stop offset="1" stop-color="#7C5BE0"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="17.92" fill="url(#sidebarr)"/>
+  <g fill="rgba(255,255,255,0.55)">
+    <rect x="19.2" y="21.76" width="25.6" height="2" transform="rotate(52 32 22.76)"/>
+    <rect x="19.2" y="21.76" width="25.6" height="2" transform="rotate(-52 32 22.76)"/>
+    <rect x="21.12" y="42.24" width="21.76" height="2"/>
+  </g>
+  <g fill="#FFFFFF">
+    <circle cx="32" cy="17.92" r="5.12"/>
+    <circle cx="19.2" cy="42.24" r="5.12"/>
+    <circle cx="44.8" cy="42.24" r="5.12"/>
+  </g>
+</svg>
