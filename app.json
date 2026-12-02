@@ -15,7 +15,18 @@
       "icon": "./assets/images/icon.png",
       "infoPlist": {
         "CFBundleDisplayName": "Sidebarr",
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIApplicationSceneManifest": {
+          "UIApplicationSupportsMultipleScenes": false,
+          "UISceneConfigurations": {
+            "UIWindowSceneSessionRoleApplication": [
+              {
+                "UISceneConfigurationName": "Default Configuration",
+                "UISceneDelegateClassName": "$(PRODUCT_MODULE_NAME).SceneDelegate"
+              }
+            ]
+          }
+        }
       }
     },
     "android": {
@@ -57,7 +68,8 @@
           }
         }
       ],
-      "expo-image"
+      "expo-image",
+      "./plugins/withIosScene.js"
     ],
     "experiments": {
       "typedRoutes": true,
