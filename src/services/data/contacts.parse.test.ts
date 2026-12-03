@@ -80,8 +80,16 @@ const parts = partitionImported(contacts, profiles, edges, me);
 check('a matching slug is on Sidebarr', parts.onSidebarr.some((c) => c.identity === 'in:ada' && c.match?.status === 'pending'));
 check('your own profile is not a match', parts.onSidebarr.every((c) => c.match?.profileId !== me) && parts.notHere.some((c) => c.identity === 'in:me'));
 check('everyone else stays off Sidebarr', parts.notHere.some((c) => c.identity === 'in:off') && parts.notHere.some((c) => c.identity === 'in:grace'));
-check('a single invite names them', inviteMessage(['Ada Lovelace']) === "Hi Ada — I'm on Sidebarr and would like to connect with you there.");
-check('a group invite does not list everyone', inviteMessage(['Ada Lovelace', 'Grace Hopper']) === "I'm on Sidebarr and would like to connect with you there.");
+check(
+  'a single invite names them and links the App Store',
+  inviteMessage(['Ada Lovelace']) ===
+    "Hi Ada — I'm on Sidebarr and would like to connect with you there.\nDownload Sidebarr: https://apps.apple.com/app/sidebarr/id6829309201",
+);
+check(
+  'a group invite does not list everyone and still links the App Store',
+  inviteMessage(['Ada Lovelace', 'Grace Hopper']) ===
+    "I'm on Sidebarr and would like to connect with you there.\nDownload Sidebarr: https://apps.apple.com/app/sidebarr/id6829309201",
+);
 check('an empty file is rejected', parseLinkedInCsv('Notes:\nHello\n').length === 0);
 
 if (failed) {
