@@ -45,10 +45,14 @@ function outlineMissing(message: string): boolean {
   return /expertise|experience|linkedin_url/i.test(message);
 }
 
+function missingPassesTable(message: string): boolean {
+  return /discover_passes/i.test(message) && /schema cache|does not exist|relation/i.test(message);
+}
+
 /**
- * People to potentially connect with: everyone except you and anyone you
- * already have a connection with. Live from Supabase when signed in; mock
- * otherwise.
+ * People to potentially connect with: everyone except you, anyone you already
+ * have a connection with, and anyone you have skipped. Live from Supabase when
+ * signed in; mock otherwise.
  */
 export async function getCandidates(): Promise<Person[]> {
   if (!supabase) return PEOPLE;
@@ -67,18 +71,44 @@ export async function getCandidates(): Promise<Person[]> {
   if (profilesRes.error && /discoverable/i.test(profilesRes.error.message)) {
     profilesRes = await supabase.from('profiles').select(PROFILE_COLS).neq('id', me);
   }
-  const connsRes = await supabase.from('connections').select('requester_id,addressee_id'); // RLS: only mine
+  const [connsRes, passesRes] = await Promise.all([
+    supabase.from('connections').select('requester_id,addressee_id'),
+    supabase.from('discover_passes').select('person_id').eq('owner_id', me),
+  ]);
   if (profilesRes.error) throw profilesRes.error;
+  if (connsRes.error) throw connsRes.error;
+  if (passesRes.error && !missingPassesTable(passesRes.error.message)) throw passesRes.error;
 
   const excluded = new Set<string>();
   (connsRes.data ?? []).forEach((c) => {
     excluded.add(c.requester_id === me ? c.addressee_id : c.requester_id);
   });
+  if (!passesRes.error) {
+    (passesRes.data ?? []).forEach((row) => excluded.add(row.person_id as string));
+  }
 
   return (profilesRes.data as ProfileRow[])
     .filter((p) => !excluded.has(p.id))
     .filter((p) => (p.interests?.length ?? 0) > 0) // only surface onboarded profiles
     .map(rowToPerson);
+}
+
+/** Remember a Discover skip on the account. A repeat skip is already saved. */
+export async function passCandidate(personId: string): Promise<void> {
+  if (!supabase) return;
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session) throw new Error('You need to be signed in to skip someone.');
+  const { error } = await supabase.from('discover_passes').insert({
+    owner_id: session.user.id,
+    person_id: personId,
+  });
+  if (!error || error.code === '23505') return;
+  if (missingPassesTable(error.message)) {
+    throw new Error('Run db/discover-passes.sql in the Supabase SQL editor, then skip again.');
+  }
+  throw error;
 }
 
 /** A single person's profile by id. Live from Supabase; mock fallback. */

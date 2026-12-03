@@ -16,7 +16,7 @@ import type { Person } from '@/data/types';
 import { useTabRoot } from '@/hooks/use-tab-root';
 import { useTheme } from '@/hooks/use-theme';
 import { rankPeople, rankWithAgent } from '@/services/matching';
-import { getCandidates, sendConnectionRequest } from '@/services/data/people';
+import { getCandidates, passCandidate, sendConnectionRequest } from '@/services/data/people';
 
 function greeting() {
   const h = new Date().getHours();
@@ -38,6 +38,7 @@ export default function Discover() {
   const [aiRanked, setAiRanked] = useState<Person[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [connectTarget, setConnectTarget] = useState<Person | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const listRef = useRef<FlatList<Person>>(null);
   useTabRoot(listRef, () => setConnectTarget(null));
 
@@ -79,10 +80,28 @@ export default function Discover() {
   // confirms (so the AI-drafted note goes out with it).
   const handleConnect = (p: Person) => setConnectTarget(p);
   const sendRequest = (p: Person, message: string) => {
-    setConnected((s) => new Set(s).add(p.id)); // optimistic
-    sendConnectionRequest(p.id, message).catch(() => {});
+    setConnected((s) => new Set(s).add(p.id));
+    sendConnectionRequest(p.id, message).catch(() => {
+      setConnected((s) => {
+        const next = new Set(s);
+        next.delete(p.id);
+        return next;
+      });
+      setNotice('That connection request did not save. They are still in your recommendations.');
+    });
   };
-  const handlePass = (p: Person) => setDismissed((s) => new Set(s).add(p.id));
+  const handlePass = (p: Person) => {
+    setDismissed((s) => new Set(s).add(p.id));
+    setNotice(null);
+    passCandidate(p.id).catch(() => {
+      setDismissed((s) => {
+        const next = new Set(s);
+        next.delete(p.id);
+        return next;
+      });
+      setNotice('That skip did not save. They are still in your recommendations.');
+    });
+  };
 
   return (
     <>
@@ -144,8 +163,13 @@ export default function Discover() {
             Recommended for you
           </AppText>
           <AppText variant="footnote" tone="tertiary">
-            Swipe right to connect, left to skip.
+            Swipe right to connect, left to skip. A skip stays on your account.
           </AppText>
+          {notice ? (
+            <AppText variant="footnote" tone="accent">
+              {notice}
+            </AppText>
+          ) : null}
 
           <FlatList
             data={INTEREST_POOL}
