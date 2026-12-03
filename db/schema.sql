@@ -70,6 +70,15 @@ create table connections (
 create index connections_requester_idx on connections (requester_id, status);
 create index connections_addressee_idx on connections (addressee_id, status);
 
+-- A Discover skip. Kept for the life of the account. There is no client delete.
+create table discover_passes (
+  owner_id   uuid not null references profiles (id) on delete cascade,
+  person_id  uuid not null references profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (owner_id, person_id),
+  constraint no_self_pass check (owner_id <> person_id)
+);
+
 -- Mutual-connection count between two people — the graph signal the matcher
 -- boosts with. This 1–2 hop query is exactly what Postgres handles well; a
 -- dedicated graph DB only earns its place if deep multi-hop traversal becomes
