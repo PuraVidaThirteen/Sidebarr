@@ -102,7 +102,9 @@ export default function Events() {
           </View>
           <View style={styles.subRow}>
             <AppText variant="subhead" tone="secondary" style={styles.flex}>
-              {`In-person events within ${user?.eventRadius ?? DEFAULT_EVENT_RADIUS_MILES} miles${user?.location ? ` of ${user.location.split(',')[0]}` : ''} that match your focus — or start a Sidebarr in your own words.`}
+              {user?.location
+                ? `In-person events within ${user.eventRadius ?? DEFAULT_EVENT_RADIUS_MILES} miles of ${user.location.split(',')[0]} that match your focus — or start a Sidebarr in your own words.`
+                : 'Add your city on your profile. In-person events stay hidden until Sidebarr knows where you are.'}
             </AppText>
             <View
               style={[
@@ -139,7 +141,9 @@ export default function Events() {
           <View style={styles.empty}>
             <Ionicons name="calendar-outline" size={52} color={theme.textTertiary} />
             <AppText variant="subhead" tone="secondary" center style={styles.emptyText}>
-              Nothing in your radius matching your focus yet. Start a Sidebarr, or paste a Luma / Eventbrite link.
+              {user?.location
+                ? 'Nothing in your radius matching your focus yet. Start a Sidebarr, or paste a Luma / Eventbrite link.'
+                : 'Add your city on your profile to see in-person events near you.'}
             </AppText>
           </View>
         )

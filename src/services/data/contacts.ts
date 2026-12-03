@@ -1,74 +1,86 @@
-import { parseCsv } from '@/utils/csv';
 import { supabase } from '@/services/supabase/client';
 
-export type ImportedContact = {
-  id?: string;
+export {
+  contactIdentity,
+  dedupeContacts,
+  inviteMessage,
+  MAX_INVITE,
+  parseLinkedInCsv,
+  partitionImported,
+  type ConnectionEdge,
+  type ImportedContact,
+  type ProfileLink,
+  type SidebarrMatch,
+} from './contacts-import';
+import {
+  contactIdentity,
+  dedupeContacts,
+  definedText,
+  partitionImported,
+  type ConnectionEdge,
+  type ImportedContact,
+  type ProfileLink,
+  type SidebarrMatch,
+} from './contacts-import';
+
+const PAGE = 1000;
+const WRITE_CHUNK = 400;
+const SOURCE = 'linkedin';
+
+type PageResult<T> = { data: T[] | null; error: { message: string } | null };
+
+async function fetchPages<T>(load: (from: number, to: number) => Promise<PageResult<T>>): Promise<T[]> {
+  const all: T[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await load(from, from + PAGE - 1);
+    if (error) throw error;
+    const rows = data ?? [];
+    all.push(...rows);
+    if (rows.length < PAGE) break;
+  }
+  return all;
+}
+
+function missingColumn(message: string, column: string): boolean {
+  return new RegExp(column, 'i').test(message) && /column|schema cache/i.test(message);
+}
+
+type ContactRow = {
+  id: string;
   name: string;
-  email?: string;
-  company?: string;
-  position?: string;
-  profileUrl?: string;
-  connectedOn?: string; // ISO date (YYYY-MM-DD)
+  email: string | null;
+  company: string | null;
+  position: string | null;
+  profile_url: string | null;
+  connected_on: string | null;
+  invited_at?: string | null;
+  identity?: string | null;
 };
 
-function toIsoDate(raw?: string): string | undefined {
-  if (!raw) return undefined;
-  const t = Date.parse(raw); // LinkedIn uses e.g. "18 Jul 2024"
-  if (Number.isNaN(t)) return undefined;
-  return new Date(t).toISOString().slice(0, 10);
+function rowToContact(row: ContactRow): ImportedContact {
+  const contact = {
+    id: row.id,
+    name: row.name,
+    email: definedText(row.email),
+    company: definedText(row.company),
+    position: definedText(row.position),
+    profileUrl: definedText(row.profile_url),
+    connectedOn: row.connected_on ?? undefined,
+    invitedAt: row.invited_at ?? undefined,
+  };
+  return { ...contact, identity: row.identity || contactIdentity(contact) };
 }
 
-/**
- * Parse a LinkedIn "Connections.csv" export into contacts.
- *
- * LinkedIn's export has a few preamble/notes lines before the real header row
- * (`First Name,Last Name,URL,Email Address,Company,Position,Connected On`), so
- * we locate the header rather than assuming row 0.
- */
-export function parseLinkedInCsv(text: string): ImportedContact[] {
-  const rows = parseCsv(text);
-  const headerIdx = rows.findIndex((r) => r[0]?.trim().toLowerCase() === 'first name');
-  if (headerIdx === -1) return [];
-
-  const header = rows[headerIdx].map((h) => h.trim().toLowerCase());
-  const col = (name: string) => header.indexOf(name);
-  const iFirst = col('first name');
-  const iLast = col('last name');
-  const iUrl = col('url');
-  const iEmail = col('email address');
-  const iCompany = col('company');
-  const iPosition = col('position');
-  const iConnected = col('connected on');
-
-  const contacts: ImportedContact[] = [];
-  for (let i = headerIdx + 1; i < rows.length; i++) {
-    const r = rows[i];
-    const at = (idx: number) => (idx >= 0 ? (r[idx] ?? '').trim() : '');
-    const name = `${at(iFirst)} ${at(iLast)}`.trim();
-    const company = at(iCompany);
-    const email = at(iEmail);
-    if (!name && !company && !email) continue; // skip blank rows
-    contacts.push({
-      name: name || email || company || 'Unknown',
-      email: email || undefined,
-      company: company || undefined,
-      position: at(iPosition) || undefined,
-      profileUrl: at(iUrl) || undefined,
-      connectedOn: toIsoDate(at(iConnected)),
-    });
-  }
-  return contacts;
-}
-
-/** Persist imported contacts for the signed-in user. Returns how many were saved. */
-export async function importContacts(contacts: ImportedContact[], source = 'linkedin'): Promise<number> {
+/** Persist imported contacts for the signed-in user. Returns how many distinct people were sent. */
+export async function importContacts(contacts: ImportedContact[], source = SOURCE): Promise<number> {
   if (!supabase) throw new Error('Sign in with a backend to import contacts.');
   const {
     data: { session },
   } = await supabase.auth.getSession();
   if (!session) throw new Error('You need to be signed in to import contacts.');
 
-  const rows = contacts.map((c) => ({
+  const unique = dedupeContacts(contacts);
+  const rows = unique.map((c) => ({
     owner_id: session.user.id,
     source,
     name: c.name,
@@ -77,17 +89,30 @@ export async function importContacts(contacts: ImportedContact[], source = 'link
     position: c.position ?? null,
     profile_url: c.profileUrl ?? null,
     connected_on: c.connectedOn ?? null,
+    identity: c.identity,
   }));
 
-  // Upsert so re-importing the same export doesn't duplicate.
-  const { error } = await supabase
-    .from('imported_contacts')
-    .upsert(rows, { onConflict: 'owner_id,source,name,company', ignoreDuplicates: true });
-  if (error) throw error;
+  for (let i = 0; i < rows.length; i += WRITE_CHUNK) {
+    const { error } = await supabase
+      .from('imported_contacts')
+      .upsert(rows.slice(i, i + WRITE_CHUNK), { onConflict: 'owner_id,source,identity' });
+    if (error && missingColumn(error.message, 'identity')) {
+      throw new Error('Run db/imported-contacts.sql in the Supabase SQL editor, then import the file again.');
+    }
+    if (error) throw error;
+  }
   return rows.length;
 }
 
-/** The signed-in user's imported contacts, most recently connected first. */
+type ProfileRow = { id: string; name: string | null; linkedin_url: string | null };
+type EdgeRow = {
+  id: string;
+  requester_id: string;
+  addressee_id: string;
+  status: 'pending' | 'accepted' | 'declined';
+};
+
+/** The signed-in user's imported contacts, with Sidebarr matches filled in. */
 export async function getImportedContacts(): Promise<ImportedContact[]> {
   if (!supabase) return [];
   const {
@@ -95,20 +120,124 @@ export async function getImportedContacts(): Promise<ImportedContact[]> {
   } = await supabase.auth.getSession();
   if (!session) return [];
 
-  const { data, error } = await supabase
-    .from('imported_contacts')
-    .select('id,name,email,company,position,profile_url,connected_on')
-    .eq('owner_id', session.user.id)
-    .order('connected_on', { ascending: false, nullsFirst: false });
-  if (error) throw error;
+  const contacts = await fetchContactRows();
+  const [profiles, edges] = await Promise.all([fetchProfileLinks(), fetchEdges()]);
+  const { onSidebarr, notHere } = partitionImported(contacts, profiles, edges, session.user.id);
+  return [...onSidebarr, ...notHere];
+}
 
-  return (data ?? []).map((r) => ({
-    id: r.id as string,
-    name: r.name as string,
-    email: (r.email as string) ?? undefined,
-    company: (r.company as string) ?? undefined,
-    position: (r.position as string) ?? undefined,
-    profileUrl: (r.profile_url as string) ?? undefined,
-    connectedOn: (r.connected_on as string) ?? undefined,
+async function fetchContactRows(): Promise<ImportedContact[]> {
+  const full = 'id,name,email,company,position,profile_url,connected_on,invited_at,identity';
+  const base = 'id,name,email,company,position,profile_url,connected_on';
+
+  const load = (columns: string) =>
+    fetchPages(async (from, to) => {
+      const { data, error } = await supabase!
+        .from('imported_contacts')
+        .select(columns)
+        .order('connected_on', { ascending: false, nullsFirst: false })
+        .order('id')
+        .range(from, to);
+      return { data: (data ?? null) as ContactRow[] | null, error };
+    });
+
+  try {
+    return (await load(full)).map(rowToContact);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String((error as { message?: string }).message ?? '');
+    if (missingColumn(message, 'identity') || missingColumn(message, 'invited_at')) {
+      return (await load(base)).map(rowToContact);
+    }
+    throw error;
+  }
+}
+
+async function fetchProfileLinks(): Promise<ProfileLink[]> {
+  const rows = await fetchPages(async (from, to) => {
+    const { data, error } = await supabase!
+      .from('profiles')
+      .select('id,name,linkedin_url')
+      .not('linkedin_url', 'is', null)
+      .order('id')
+      .range(from, to);
+    return { data: (data ?? null) as ProfileRow[] | null, error };
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name ?? 'Member',
+    linkedinUrl: row.linkedin_url,
   }));
+}
+
+async function fetchEdges(): Promise<ConnectionEdge[]> {
+  const rows = await fetchPages(async (from, to) => {
+    const { data, error } = await supabase!
+      .from('connections')
+      .select('id,requester_id,addressee_id,status')
+      .order('id')
+      .range(from, to);
+    return { data: (data ?? null) as EdgeRow[] | null, error };
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    requesterId: row.requester_id,
+    addresseeId: row.addressee_id,
+    status: row.status,
+  }));
+}
+
+/** Send a normal connection request, or accept one they already sent. */
+export async function requestImportedConnection(match: SidebarrMatch): Promise<void> {
+  if (!supabase) throw new Error('Sign in with a backend to connect.');
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session) throw new Error('You need to be signed in to connect.');
+  if (match.status === 'pending' || match.status === 'connected') return;
+
+  if (match.status === 'incoming' && match.connectionId) {
+    const { error } = await supabase
+      .from('connections')
+      .update({ status: 'accepted', updated_at: new Date().toISOString() })
+      .eq('id', match.connectionId);
+    if (error) throw error;
+    return;
+  }
+
+  const patch = {
+    status: 'pending' as const,
+    context: 'From your LinkedIn import',
+    updated_at: new Date().toISOString(),
+  };
+  if (match.connectionId) {
+    const { error } = await supabase.from('connections').update(patch).eq('id', match.connectionId);
+    if (error) throw error;
+    return;
+  }
+
+  const { error } = await supabase.from('connections').insert({
+    requester_id: session.user.id,
+    addressee_id: match.profileId,
+    status: 'pending',
+    context: 'From your LinkedIn import',
+  });
+  if (!error) return;
+  if (error.code !== '23505') throw error;
+  const { error: updateError } = await supabase
+    .from('connections')
+    .update(patch)
+    .eq('requester_id', session.user.id)
+    .eq('addressee_id', match.profileId);
+  if (updateError) throw updateError;
+}
+
+/** Remember that the user explicitly invited these people. No message is sent from here. */
+export async function markContactsInvited(ids: string[]): Promise<void> {
+  if (!supabase || ids.length === 0) return;
+  const { error } = await supabase
+    .from('imported_contacts')
+    .update({ invited_at: new Date().toISOString() })
+    .in('id', ids);
+  if (error && missingColumn(error.message, 'invited_at')) return;
+  if (error) throw error;
 }

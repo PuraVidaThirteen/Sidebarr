@@ -227,6 +227,17 @@ export async function updateProfile(userId: string, patch: Partial<User>): Promi
   if (Object.keys(row).length === 0) return;
   row.updated_at = new Date().toISOString();
   const { error } = await supabase.from('profiles').update(row).eq('id', userId);
+  const radiusMissing =
+    !!error &&
+    row.event_radius !== undefined &&
+    /event_radius/i.test(error.message) &&
+    /column|schema cache/i.test(error.message);
+  if (radiusMissing) {
+    delete row.event_radius;
+    const retry = await supabase.from('profiles').update(row).eq('id', userId);
+    if (retry.error) throw retry.error;
+    return;
+  }
   if (error) throw error;
 }
 

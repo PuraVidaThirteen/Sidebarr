@@ -34,6 +34,8 @@ type EventRow = {
   starts_at: string;
   venue: string | null;
   city: string | null;
+  latitude?: number;
+  longitude?: number;
   format: 'In person' | 'Virtual' | 'Hybrid';
   price: string;
   tags: string[];
@@ -120,6 +122,14 @@ function isNetworking(title: string, extra = ''): boolean {
   return KEEP_NETWORKING.test(t);
 }
 
+function venuePin(raw: any): { latitude?: number; longitude?: number } {
+  const latitude = Number(raw?.latitude ?? raw?.lat);
+  const longitude = Number(raw?.longitude ?? raw?.lng ?? raw?.lon);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return {};
+  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return {};
+  return { latitude, longitude };
+}
+
 function lumaToRow(entry: any): EventRow | null {
   const e = entry?.event ?? entry;
   const id = e?.api_id;
@@ -132,6 +142,7 @@ function lumaToRow(entry: any): EventRow | null {
   const online = e?.location_type === 'online';
   const slug = typeof e?.url === 'string' ? e.url.replace(/^https?:\/\/[^/]+\//, '') : '';
   const url = slug ? (slug.startsWith('http') ? slug : `https://luma.com/${slug}`) : null;
+  const pin = venuePin(geo?.place_coordinate ?? geo?.coordinate ?? e?.coordinate);
   return {
     source: 'luma',
     source_id: String(id),
@@ -141,6 +152,7 @@ function lumaToRow(entry: any): EventRow | null {
     starts_at: new Date(start).toISOString(),
     venue: geo.full_address || geo.address || geo.city_state || (online ? 'Virtual' : null),
     city: geo.city || (typeof geo.city_state === 'string' ? geo.city_state.split(',')[0] : null),
+    ...pin,
     format: online ? 'Virtual' : 'In person',
     price: ticket.is_free === true ? 'Free' : ticket.price ? String(ticket.price) : 'See details',
     tags: ['Luma'],

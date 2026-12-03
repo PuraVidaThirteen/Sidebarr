@@ -11,16 +11,9 @@ export type LatLon = { lat: number; lon: number };
 const CITY_ALIASES: Record<string, string> = {
   sf: 'san francisco',
   'san fran': 'san francisco',
-  'san francisco': 'san francisco',
-  'sf bay': 'san francisco',
-  'bay area': 'san francisco',
-  'sf bay area': 'san francisco',
-  'silicon valley': 'san francisco',
   nyc: 'new york',
   'new york city': 'new york',
-  'new york': 'new york',
   la: 'los angeles',
-  'los angeles': 'los angeles',
 };
 
 /** City-center coordinates keyed by `cityKey()`. */
@@ -37,6 +30,15 @@ const CITY_COORDS: Record<string, LatLon> = {
   'mountain view': { lat: 37.3861, lon: -122.0839 },
   sunnyvale: { lat: 37.3688, lon: -122.0363 },
   'san jose': { lat: 37.3382, lon: -121.8863 },
+  'santa clara': { lat: 37.3541, lon: -121.9552 },
+  stanford: { lat: 37.4275, lon: -122.1697 },
+  livermore: { lat: 37.6819, lon: -121.768 },
+  milpitas: { lat: 37.4323, lon: -121.8996 },
+  burlingame: { lat: 37.5841, lon: -122.3661 },
+  'san carlos': { lat: 37.5072, lon: -122.2605 },
+  'los gatos': { lat: 37.2358, lon: -121.9624 },
+  pleasanton: { lat: 37.6624, lon: -121.8747 },
+  emeryville: { lat: 37.8313, lon: -122.2852 },
   fremont: { lat: 37.5485, lon: -121.9886 },
   hayward: { lat: 37.6688, lon: -122.081 },
   'san rafael': { lat: 37.9735, lon: -122.5311 },
@@ -79,15 +81,11 @@ function lc(s: string): string {
 export function cityKey(value?: string | null): string {
   const raw = lc((value ?? '').split(',')[0]);
   if (!raw) return '';
-  if (raw.includes('san francisco') || raw.includes('bay area') || raw.includes('silicon valley')) {
-    return 'san francisco';
-  }
-  if (raw.includes('new york')) return 'new york';
-  if (raw.includes('los angeles')) return 'los angeles';
   if (CITY_ALIASES[raw]) return CITY_ALIASES[raw];
+  // Longest name first so "south san francisco" does not collapse into "san francisco".
   const known = Object.keys(CITY_COORDS).sort((a, b) => b.length - a.length);
   for (const key of known) {
-    if (raw === key || raw.includes(key)) return key;
+    if (raw === key || raw.startsWith(`${key} `) || raw.endsWith(` ${key}`)) return key;
   }
   return raw;
 }
@@ -115,20 +113,39 @@ export function milesBetween(a: LatLon, b: LatLon): number {
 
 /**
  * True when the event city is the same as the viewer, or both cities geocode
- * and sit within `radiusMiles`. Unknown cities that are not the same place
- * stay out — we cannot prove they are nearby.
+ * and sit within `radiusMiles`. A blank home city is not "everywhere" —
+ * in-person events stay hidden until a city is saved. Unknown cities that
+ * are not the same place stay out — we cannot prove they are nearby.
  */
 export function eventWithinRadius(
   eventCity: string | undefined | null,
   viewerLocation: string | undefined | null,
   radiusMiles: number,
 ): boolean {
-  if (!viewerLocation?.trim()) return true;
-  const viewerKey = cityKey(viewerLocation);
-  const eventKey = cityKey(eventCity);
-  if (viewerKey && eventKey && viewerKey === eventKey) return true;
+  if (!viewerLocation?.trim()) return false;
   const from = coordsForCity(viewerLocation);
   const to = coordsForCity(eventCity);
-  if (!from || !to) return false;
-  return milesBetween(from, to) <= radiusMiles;
+  if (from && to) return milesBetween(from, to) <= radiusMiles;
+  const viewerKey = cityKey(viewerLocation);
+  const eventKey = cityKey(eventCity);
+  return !!viewerKey && !!eventKey && viewerKey === eventKey;
+}
+
+/**
+ * Prefer a venue coordinate (Luma sends one) over the city name. A city match
+ * alone is not zero miles when the pin is somewhere else in the region.
+ */
+export function placeWithinRadius(
+  place: { city?: string | null; latitude?: number | null; longitude?: number | null },
+  viewerLocation: string | undefined | null,
+  radiusMiles: number,
+): boolean {
+  if (!viewerLocation?.trim()) return false;
+  const from = coordsForCity(viewerLocation);
+  const lat = place.latitude;
+  const lon = place.longitude;
+  if (from && lat != null && lon != null && Number.isFinite(lat) && Number.isFinite(lon)) {
+    return milesBetween(from, { lat, lon }) <= radiusMiles;
+  }
+  return eventWithinRadius(place.city, viewerLocation, radiusMiles);
 }

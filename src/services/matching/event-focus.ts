@@ -1,6 +1,6 @@
 import { INTEREST_POOL } from '@/data/mock';
 import type { Constellation, NetworkEvent, User } from '@/data/types';
-import { DEFAULT_EVENT_RADIUS_MILES, cityKey, eventWithinRadius, parseEventRadius } from '@/utils/geo';
+import { DEFAULT_EVENT_RADIUS_MILES, cityKey, parseEventRadius, placeWithinRadius } from '@/utils/geo';
 
 /**
  * Place sourced events onto the map only when they match the viewer's city
@@ -192,7 +192,7 @@ export function sharesFocus(a: string[], b: string[]): boolean {
 export function eventFitsViewer(event: NetworkEvent, viewer: User): boolean {
   const virtual = isVirtualEvent(event);
   const radius = parseEventRadius(viewer.eventRadius ?? DEFAULT_EVENT_RADIUS_MILES);
-  const cityOk = virtual || !viewer.location || eventWithinRadius(event.city, viewer.location, radius);
+  const cityOk = virtual || placeWithinRadius(event, viewer.location, radius);
   if (event.source === 'network') return cityOk;
 
   const userFocus = viewer.interests ?? [];

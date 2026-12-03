@@ -106,6 +106,9 @@ export type NetworkEvent = {
   attending?: boolean;
   /** External register / details link (discovery + Luma/Eventbrite events). */
   url?: string;
+  /** Venue pin, when the source sent one. Luma does. */
+  latitude?: number;
+  longitude?: number;
 };
 
 /**
