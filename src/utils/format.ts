@@ -39,27 +39,14 @@ export function timeAgo(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-/** Past events stay visible (grayed) for this long, then drop off lists. */
-export const EVENT_GRACE_MS = 2 * 24 * 60 * 60 * 1000;
-
 export function isEventPast(iso: string, now = Date.now()): boolean {
   const t = new Date(iso).getTime();
   return Number.isFinite(t) && t < now;
 }
 
-/** True once the start time is more than two days ago — hide from feeds. */
-export function isEventExpired(iso: string, now = Date.now()): boolean {
-  const t = new Date(iso).getTime();
-  return Number.isFinite(t) && now > t + EVENT_GRACE_MS;
-}
-
+/** Upcoming events only. Once the start time has passed, the event leaves lists. */
 export function visibleEvents<T extends { startsAt: string }>(events: T[], now = Date.now()): T[] {
   return events
-    .filter((e) => !isEventExpired(e.startsAt, now))
-    .sort((a, b) => {
-      const ap = isEventPast(a.startsAt, now);
-      const bp = isEventPast(b.startsAt, now);
-      if (ap !== bp) return ap ? 1 : -1;
-      return a.startsAt.localeCompare(b.startsAt);
-    });
+    .filter((e) => !isEventPast(e.startsAt, now))
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 }

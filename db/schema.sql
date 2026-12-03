@@ -105,6 +105,8 @@ create table events (
   starts_at   timestamptz not null,
   venue       text,
   city        text,
+  latitude    double precision,
+  longitude   double precision,
   format      event_format not null default 'In person',
   price       text,
   tags        text[] not null default '{}',

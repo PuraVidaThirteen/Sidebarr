@@ -68,6 +68,14 @@ export function normalizeLinkedinUrl(raw: string | null | undefined): { url: str
   return { url: `https://www.linkedin.com/in/${slug}`, error: null };
 }
 
+/** Lowercased /in/ slug, or null when the value is not a profile link. */
+export function linkedinSlug(raw: string | null | undefined): string | null {
+  const { url } = normalizeLinkedinUrl(raw);
+  if (!url) return null;
+  const slug = url.slice(url.toLowerCase().indexOf('/in/') + 4).toLowerCase();
+  return slug || null;
+}
+
 export function draftsFromExperience(entries: ExperienceEntry[]): ExperienceDraft[] {
   return entries.map((entry) => ({
     id: entry.id,

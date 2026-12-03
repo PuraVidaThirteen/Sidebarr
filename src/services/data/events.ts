@@ -2,10 +2,11 @@ import { EVENTS, eventById } from '@/data/mock';
 import type { EventCalendar, EventFormat, EventSource, NetworkEvent } from '@/data/types';
 import { inferFocusTags } from '@/services/matching/event-focus';
 import { supabase } from '@/services/supabase/client';
-import { EVENT_GRACE_MS, visibleEvents } from '@/utils/format';
+import { visibleEvents } from '@/utils/format';
 
 const EVENT_SELECT =
   'id, source, title, host, cover_url, starts_at, venue, city, format, price, tags, url, event_attendees(profile_id, profiles(avatar_url))';
+const EVENT_SELECT_GEO = EVENT_SELECT.replace('city,', 'city, latitude, longitude,');
 
 const SOURCES: EventSource[] = ['luma', 'eventbrite', 'network', 'discovery'];
 
@@ -18,6 +19,8 @@ type EventRow = {
   starts_at: string;
   venue: string | null;
   city: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   format: EventFormat;
   price: string | null;
   tags: string[] | null;
@@ -41,6 +44,8 @@ function rowToEvent(row: EventRow, me: string | null): NetworkEvent {
     startsAt: row.starts_at,
     venue: row.venue ?? '',
     city: row.city ?? '',
+    latitude: finiteCoord(row.latitude),
+    longitude: finiteCoord(row.longitude),
     format: row.format,
     price: row.price ?? '',
     attendeeCount: attendees.length,
@@ -100,17 +105,28 @@ function allMock(): NetworkEvent[] {
   return visibleEvents([...mockExtra, ...EVENTS].map(withMockGoing));
 }
 
-/** Upcoming events, plus those that ended within the last two days. */
+function finiteCoord(value: number | null | undefined): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+function geoMissing(message: string): boolean {
+  return /latitude|longitude/i.test(message) && /column|schema cache/i.test(message);
+}
+
+/** Events that have not started yet. */
 export async function getEvents(): Promise<NetworkEvent[]> {
   if (!supabase) return allMock();
 
-  const cutoff = new Date(Date.now() - EVENT_GRACE_MS).toISOString();
-  const { data, error } = await supabase
-    .from('events')
-    .select(EVENT_SELECT)
-    .gte('starts_at', cutoff)
-    .order('starts_at', { ascending: true });
+  const cutoff = new Date().toISOString();
+  const run = (columns: string) =>
+    supabase!
+      .from('events')
+      .select(columns)
+      .gte('starts_at', cutoff)
+      .order('starts_at', { ascending: true });
 
+  let { data, error } = await run(EVENT_SELECT_GEO);
+  if (error && geoMissing(error.message)) ({ data, error } = await run(EVENT_SELECT));
   if (error) throw error;
   const me = await uid();
   return visibleEvents((data as unknown as EventRow[]).map((row) => rowToEvent(row, me)));
@@ -120,7 +136,9 @@ export async function getEvents(): Promise<NetworkEvent[]> {
 export async function getEventById(id: string): Promise<NetworkEvent | null> {
   if (!supabase) return allMock().find((e) => e.id === id) ?? eventById(id) ?? null;
 
-  const { data, error } = await supabase.from('events').select(EVENT_SELECT).eq('id', id).maybeSingle();
+  const run = (columns: string) => supabase!.from('events').select(columns).eq('id', id).maybeSingle();
+  let { data, error } = await run(EVENT_SELECT_GEO);
+  if (error && geoMissing(error.message)) ({ data, error } = await run(EVENT_SELECT));
   if (error || !data) return eventById(id) ?? null;
   const me = await uid();
   return rowToEvent(data as unknown as EventRow, me);

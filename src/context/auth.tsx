@@ -102,6 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 ? {
                     ...cached,
                     ...live,
+                    location: live.location || cached.location,
                     interests: live.interests.length > 0 ? live.interests : cached.interests,
                     networkingFor: live.networkingFor?.length ? live.networkingFor : cached.networkingFor,
                     expertise: live.expertise?.length ? live.expertise : cached.expertise,

@@ -8,6 +8,7 @@ import {
   experienceSpan,
   normalizeExperience,
   normalizeExpertise,
+  linkedinSlug,
   normalizeLinkedinUrl,
   parseExperienceDrafts,
   type ExperienceDraft,
@@ -39,6 +40,8 @@ check(
   normalizeLinkedinUrl('linkedin.com/in/ada?trk=public') .url === 'https://www.linkedin.com/in/ada',
 );
 check('a company page is rejected', normalizeLinkedinUrl('https://www.linkedin.com/company/sidebarr').error !== null);
+check('a profile slug ignores case and tracking', linkedinSlug('HTTPS://www.LinkedIn.com/in/Ada/?trk=1') === 'ada');
+check('a company page has no profile slug', linkedinSlug('https://www.linkedin.com/company/sidebarr') === null);
 
 const current: ExperienceDraft = {
   id: 'a',
