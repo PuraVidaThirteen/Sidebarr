@@ -30,6 +30,8 @@ type EventRow = {
   source_id: string;
   title: string;
   host: string;
+  /** Host's own write-up, plain text. Omitted when the source had none. */
+  description?: string | null;
   cover_url: string | null;
   starts_at: string;
   venue: string | null;
@@ -122,6 +124,48 @@ function isNetworking(title: string, extra = ''): boolean {
   return KEEP_NETWORKING.test(t);
 }
 
+function plainFromNode(node: any): string {
+  if (node == null) return '';
+  if (typeof node === 'string') return node;
+  const parts = Array.isArray(node.content) ? node.content.map(plainFromNode).filter((s: string) => s.trim()) : [];
+  if (typeof node.text === 'string' && parts.length === 0) return node.text;
+  if (node.type === 'bullet_list' || node.type === 'ordered_list') {
+    return parts
+      .map((part: string) =>
+        part
+          .split('\n')
+          .map((line) => `• ${line.replace(/^•\s*/, '')}`)
+          .join('\n'),
+      )
+      .join('\n');
+  }
+  if (node.type === 'list_item' || node.type === 'paragraph' || node.type === 'heading') return parts.join('');
+  return parts.join('\n');
+}
+
+/** Luma sends a rich-text doc. Eventbrite and discovery send HTML or plain text. */
+function plainText(raw: unknown): string | null {
+  if (raw == null) return null;
+  const text = (typeof raw === 'string'
+    ? raw.replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, '')
+    : typeof raw === 'object'
+      ? plainFromNode(raw)
+      : ''
+  )
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/\r/g, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  if (!text) return null;
+  return text.length > 4000 ? `${text.slice(0, 3999).trimEnd()}…` : text;
+}
+
 function venuePin(raw: any): { latitude?: number; longitude?: number } {
   const latitude = Number(raw?.latitude ?? raw?.lat);
   const longitude = Number(raw?.longitude ?? raw?.lng ?? raw?.lon);
@@ -143,11 +187,13 @@ function lumaToRow(entry: any): EventRow | null {
   const slug = typeof e?.url === 'string' ? e.url.replace(/^https?:\/\/[^/]+\//, '') : '';
   const url = slug ? (slug.startsWith('http') ? slug : `https://luma.com/${slug}`) : null;
   const pin = venuePin(geo?.place_coordinate ?? geo?.coordinate ?? e?.coordinate);
+  const description = plainText(entry?.description_mirror ?? e?.description_mirror ?? entry?.description ?? e?.description);
   return {
     source: 'luma',
     source_id: String(id),
     title: e?.name ?? 'Untitled event',
     host,
+    ...(description ? { description } : {}),
     cover_url: e?.cover_url ?? null,
     starts_at: new Date(start).toISOString(),
     venue: geo.full_address || geo.address || geo.city_state || (online ? 'Virtual' : null),
@@ -164,14 +210,50 @@ async function upsert(supabase: SupabaseClient, rows: EventRow[]): Promise<numbe
   if (!rows.length) return 0;
   const tagged = rows.map((row) => {
     const inferred = inferFocusTags(row.title, row.host, row.tags);
-    return { ...row, tags: inferred.length ? inferred : [] };
+    const next: EventRow = { ...row, tags: inferred.length ? inferred : [] };
+    if (!next.description) delete next.description;
+    return next;
   });
-  const { error } = await supabase.from('events').upsert(tagged, {
-    onConflict: 'source,source_id',
-    ignoreDuplicates: false,
-  });
-  if (error) throw new Error(error.message);
+  // Rows without a description must not null out a write-up already stored.
+  const withDescription = tagged.filter((row) => row.description);
+  const withoutDescription = tagged.filter((row) => !row.description);
+  for (const batch of [withDescription, withoutDescription]) {
+    if (!batch.length) continue;
+    const { error } = await supabase.from('events').upsert(batch, {
+      onConflict: 'source,source_id',
+      ignoreDuplicates: false,
+    });
+    if (error) throw new Error(error.message);
+  }
   return tagged.length;
+}
+
+async function mapPool<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
+  let index = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (index < items.length) {
+      const current = items[index];
+      index += 1;
+      await fn(current);
+    }
+  });
+  await Promise.all(workers);
+}
+
+/** Discover listings omit the write-up. The event endpoint has description_mirror. */
+async function attachLumaDescriptions(rows: EventRow[]): Promise<void> {
+  const missing = rows.filter((row) => row.source === 'luma' && !row.description && row.source_id.startsWith('evt-'));
+  await mapPool(missing, 6, async (row) => {
+    try {
+      const res = await fetch(`https://api.luma.com/event/get?event_api_id=${encodeURIComponent(row.source_id)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const description = plainText(data?.description_mirror);
+      if (description) row.description = description;
+    } catch {
+      // The listing still saves. The about section stays empty until a later fetch.
+    }
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -206,6 +288,7 @@ async function fetchEventbriteOrg(token: string, orgId: string): Promise<EventRo
       price: e?.ticket_availability?.is_free === true ? 'Free' : 'See tickets',
       tags: ['Eventbrite'],
       url: e?.url ?? null,
+      ...(plainText(e?.description?.text ?? e?.description?.html) ? { description: plainText(e?.description?.text ?? e?.description?.html)! } : {}),
     }));
 }
 
@@ -217,7 +300,9 @@ async function fetchLumaOfficial(): Promise<EventRow[]> {
   });
   if (!res.ok) throw new Error(`Luma ${res.status}: ${await res.text()}`);
   const data = await res.json();
-  return ((data?.entries ?? []) as any[]).map((entry) => lumaToRow(entry)).filter((r): r is EventRow => !!r);
+  const rows = ((data?.entries ?? []) as any[]).map((entry) => lumaToRow(entry)).filter((r): r is EventRow => !!r);
+  await attachLumaDescriptions(rows);
+  return rows;
 }
 
 // ---------------------------------------------------------------------------
@@ -269,6 +354,7 @@ async function fetchUnofficialLuma(): Promise<EventRow[]> {
       }
     }
   }
+  await attachLumaDescriptions(out);
   return out;
 }
 
@@ -281,7 +367,9 @@ async function fetchLumaCalendar(calendarApiId: string): Promise<EventRow[]> {
   const res = await fetch(`https://api.luma.com/calendar/get-items?${params}`);
   if (!res.ok) throw new Error(`luma calendar ${res.status}: ${await res.text()}`);
   const data = await res.json();
-  return ((data?.entries ?? []) as any[]).map((entry) => lumaToRow(entry)).filter((r): r is EventRow => !!r);
+  const rows = ((data?.entries ?? []) as any[]).map((entry) => lumaToRow(entry)).filter((r): r is EventRow => !!r);
+  await attachLumaDescriptions(rows);
+  return rows;
 }
 
 // ---------------------------------------------------------------------------
@@ -326,6 +414,7 @@ async function fetchDiscovery(): Promise<EventRow[]> {
         price: 'See details',
         tags: ['Networking'],
         url: e?.link ?? null,
+        ...(plainText(e?.description) ? { description: plainText(e?.description)! } : {}),
       });
     }
   }
@@ -440,6 +529,7 @@ function eventFromJsonLd(raw: string, source: EventRow['source'], sourceId: stri
         price: ev.isAccessibleForFree ? 'Free' : 'See details',
         tags: [],
         url: ev.url ?? fallbackUrl,
+        ...(plainText(ev.description) ? { description: plainText(ev.description)! } : {}),
       };
     } catch {
       // try the next block
@@ -473,6 +563,9 @@ async function importEventbrite(url: string): Promise<EventRow[]> {
           price: e?.ticket_availability?.is_free === true ? 'Free' : 'See tickets',
           tags: ['Eventbrite'],
           url: e?.url ?? url,
+          ...(plainText(e?.description?.text ?? e?.description?.html)
+            ? { description: plainText(e?.description?.text ?? e?.description?.html)! }
+            : {}),
         },
       ];
     }
@@ -541,6 +634,35 @@ async function importFromUrl(url: string): Promise<EventRow[]> {
   throw new Error('Paste a Luma or Eventbrite event link.');
 }
 
+/** Fill description for Luma rows that were stored before we kept the write-up. */
+async function backfillDescriptions(supabase: SupabaseClient): Promise<number> {
+  const { data, error } = await supabase
+    .from('events')
+    .select('id, source_id')
+    .eq('source', 'luma')
+    .is('description', null)
+    .gte('starts_at', new Date().toISOString())
+    .order('starts_at', { ascending: true })
+    .limit(80);
+  if (error) throw new Error(error.message);
+  const saved: string[] = [];
+  await mapPool((data ?? []) as { id: string; source_id: string | null }[], 6, async (row) => {
+    if (!row.source_id?.startsWith('evt-')) return;
+    try {
+      const res = await fetch(`https://api.luma.com/event/get?event_api_id=${encodeURIComponent(row.source_id)}`);
+      if (!res.ok) return;
+      const body = await res.json();
+      const description = plainText(body?.description_mirror);
+      if (!description) return;
+      const { error: updateError } = await supabase.from('events').update({ description }).eq('id', row.id);
+      if (!updateError) saved.push(row.id);
+    } catch {
+      // Leave this row blank and try it on the next run.
+    }
+  });
+  return saved.length;
+}
+
 async function fetchConnectedCalendars(supabase: SupabaseClient): Promise<{ rows: EventRow[]; errors: string[] }> {
   const errors: string[] = [];
   const { data, error } = await supabase.from('event_calendars').select('source, handle, secret, label');
@@ -598,6 +720,11 @@ Deno.serve(async (req: Request) => {
       if (!id.startsWith('cal-')) return json({ error: 'calendar_api_id is required' }, 400);
       const n = await upsert(supabase, await fetchLumaCalendar(id));
       return json({ ingested: { luma: n } });
+    }
+
+    if (action === 'backfill-descriptions') {
+      const updated = await backfillDescriptions(supabase);
+      return json({ updated });
     }
 
     if (action === 'import') {

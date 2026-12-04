@@ -7,6 +7,7 @@ import { visibleEvents } from '@/utils/format';
 const EVENT_SELECT =
   'id, source, title, host, cover_url, starts_at, venue, city, format, price, tags, url, event_attendees(profile_id, profiles(avatar_url))';
 const EVENT_SELECT_GEO = EVENT_SELECT.replace('city,', 'city, latitude, longitude,');
+const EVENT_SELECT_FULL = EVENT_SELECT_GEO.replace('title,', 'title, description,');
 
 const SOURCES: EventSource[] = ['luma', 'eventbrite', 'network', 'discovery'];
 
@@ -15,6 +16,7 @@ type EventRow = {
   source: string;
   title: string;
   host: string | null;
+  description?: string | null;
   cover_url: string | null;
   starts_at: string;
   venue: string | null;
@@ -39,6 +41,7 @@ function rowToEvent(row: EventRow, me: string | null): NetworkEvent {
     id: row.id,
     title: row.title,
     host: row.host ?? '',
+    description: row.description?.trim() || undefined,
     source: asSource(row.source),
     cover: row.cover_url ?? '',
     startsAt: row.starts_at,
@@ -113,6 +116,10 @@ function geoMissing(message: string): boolean {
   return /latitude|longitude/i.test(message) && /column|schema cache/i.test(message);
 }
 
+function descriptionMissing(message: string): boolean {
+  return /description/i.test(message) && /column|schema cache/i.test(message);
+}
+
 /** Events that have not started yet. */
 export async function getEvents(): Promise<NetworkEvent[]> {
   if (!supabase) return allMock();
@@ -125,7 +132,8 @@ export async function getEvents(): Promise<NetworkEvent[]> {
       .gte('starts_at', cutoff)
       .order('starts_at', { ascending: true });
 
-  let { data, error } = await run(EVENT_SELECT_GEO);
+  let { data, error } = await run(EVENT_SELECT_FULL);
+  if (error && descriptionMissing(error.message)) ({ data, error } = await run(EVENT_SELECT_GEO));
   if (error && geoMissing(error.message)) ({ data, error } = await run(EVENT_SELECT));
   if (error) throw error;
   const me = await uid();
@@ -137,7 +145,8 @@ export async function getEventById(id: string): Promise<NetworkEvent | null> {
   if (!supabase) return allMock().find((e) => e.id === id) ?? eventById(id) ?? null;
 
   const run = (columns: string) => supabase!.from('events').select(columns).eq('id', id).maybeSingle();
-  let { data, error } = await run(EVENT_SELECT_GEO);
+  let { data, error } = await run(EVENT_SELECT_FULL);
+  if (error && descriptionMissing(error.message)) ({ data, error } = await run(EVENT_SELECT_GEO));
   if (error && geoMissing(error.message)) ({ data, error } = await run(EVENT_SELECT));
   if (error || !data) return eventById(id) ?? null;
   const me = await uid();

@@ -90,6 +90,8 @@ export type NetworkEvent = {
   id: string;
   title: string;
   host: string;
+  /** The host's own write-up, when the source sent one. */
+  description?: string;
   source: EventSource;
   cover: string;
   /** ISO date. */
