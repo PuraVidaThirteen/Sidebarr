@@ -47,10 +47,22 @@ The wind is at our back. The real risk is being treated as a thinner Luma.
 - IRL raises the bar on trust. Real, LinkedIn-backed profiles are an asset; empty
   or fake profiles would kill it.
 
-## Feature sketch: "Who to meet here"
+## Feature: attendee intelligence (two sets)
 
-Turn each event page into a reason to show up: a ranked short list of attendees
-the viewer should meet, each with a one-line why and a soft connect.
+Turn each event page into a reason to show up. For the people going, Sidebarr
+shows **two sets of intelligence**, side by side:
+
+1. **Who to reconnect with** — attendees the viewer is already connected with.
+   The IRL win is the warm re-touch: "you know these people and they're in the
+   room, go say hi." Relationships decay without maintenance; an event is the
+   cheapest excuse to revive one.
+2. **The new discover** — attendees the viewer has not met, ranked exactly like
+   the Discover feed (interests, mutuals, proximity, openness) with a one-line
+   "why" and a soft connect. This is "meet someone new, here, with a reason."
+
+Both sets are drawn from the event's real attendee list, so they only show
+people who will actually be in the room. Skipped people (`discover_passes`) and
+existing requests stay out of the new-discover set, consistent with Discover.
 
 ### Where it fits today
 
@@ -87,28 +99,32 @@ then rank with `rankPeople(viewer, attendees)` and take the top 3–5.
 
 ### Service
 
-Add `getEventMatches(eventId)` to `src/services/data/events.ts` (or a small
-`events-matching.ts`):
+`getEventPeople(eventId)` in `src/services/data/event-people.ts` returns
+`{ reconnect: Person[]; discover: Person[] }`:
 
-1. Fetch attendee profiles (query above), map to `Person` with `rowToPerson`.
-2. Reuse the `getCandidates()` exclusion set (connections + `discover_passes`).
-3. `return rankPeople(viewer, attendees).slice(0, 5)`.
-4. Mock fallback: rank `PEOPLE` filtered to the mock event's going list.
+1. Fetch attendee profiles (query above), map to `Person` with `rowToPerson`
+   (exported from `people.ts`).
+2. Read `connections` and `discover_passes` (same reads as `getCandidates()`).
+3. Partition: accepted connections → **reconnect**; attendees with no edge, not
+   skipped, and onboarded → **discover**. Anyone with a pending/incoming request
+   stays out of discover.
+4. Mock fallback: reconnect from accepted `CONNECTIONS`, discover from `PEOPLE`
+   minus those.
 
-For a sharper "why you'd meet at _this_ event," pass the event's focus tags into
-the reason: prefer an overlap that matches the event's tags
-(`inferFocusTags`) so the line reads "Both here for AI / ML," not a generic one.
+The screen ranks the discover set with `rankPeople(user, discover)` so the
+"why" line and order are the viewer's, matching Discover.
 
 ### UI
 
-A `PeopleToMeet` card on the event page:
+An `EventPeople` card on the event page, under the attendee count:
 
-- Header: "People worth meeting here".
-- 3–5 rows: avatar, name, headline, the match reason, a **Connect** button that
-  opens the existing `ConnectIntroModal`.
+- **Reconnect with** — rows for people you already know who are going. Row →
+  `/person/[id]`. A "Connected" badge makes the warm-touch obvious.
+- **Meet someone new** — ranked rows with the match reason and a **Connect**
+  button that opens the existing `ConnectIntroModal`. Becomes "Requested" after
+  send.
 - Empty state when attendees are sparse: "RSVP to see who you should meet" — RSVP
   is the unlock, which also drives `setGoing` adoption.
-- Tapping a row → `/person/[id]`.
 
 ### Before / during / after
 
