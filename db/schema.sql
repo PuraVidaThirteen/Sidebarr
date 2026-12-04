@@ -110,6 +110,7 @@ create table events (
   source_id   text,                    -- id in Luma/Eventbrite; null for native
   title       text not null,
   host        text,
+  description text,                    -- the host's own write-up, plain text
   cover_url   text,
   starts_at   timestamptz not null,
   venue       text,

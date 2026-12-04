@@ -156,16 +156,16 @@ export default function EventDetail() {
             </View>
           </Card>
 
-          <View style={styles.section}>
-            <AppText variant="headline" style={styles.sectionTitle}>
-              About this event
-            </AppText>
-            <AppText variant="body" tone="secondary">
-              Join {event.host} for an evening of meaningful introductions. Whether you&apos;re looking for your next
-              collaborator, investor, or hire, this is a room worth being in. Come with an open mind — Sidebarr will
-              suggest a few people here you should meet.
-            </AppText>
-          </View>
+          {event.description ? (
+            <View style={styles.section}>
+              <AppText variant="headline" style={styles.sectionTitle}>
+                About this event
+              </AppText>
+              <AppText variant="body" tone="secondary">
+                {event.description}
+              </AppText>
+            </View>
+          ) : null}
         </View>
       </ScrollView>
 
