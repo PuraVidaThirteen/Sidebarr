@@ -42,8 +42,32 @@ type EventRow = {
   price: string;
   tags: string[];
   url: string | null;
+  /** Real guest count from the source platform (Luma). Applied without clobbering. */
+  source_attendee_count?: number | null;
   created_by?: string | null;
 };
+
+function numberOrNull(value: unknown): number | null {
+  const n = typeof value === 'string' ? Number(value) : (value as number);
+  return typeof n === 'number' && Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
+}
+
+/**
+ * Luma's public `guest_count` is 0 when a host hides the guest list, but the
+ * real registered total lives in `ticket_types[].num_guests`. Take the largest
+ * sensible signal so the count reflects actual attendance.
+ */
+function lumaGuestCount(root: any, e?: any): number | null {
+  const tt = Array.isArray(root?.ticket_types) ? root.ticket_types : [];
+  const sumGuests = tt.reduce((n: number, t: any) => n + (numberOrNull(t?.num_guests) ?? 0), 0);
+  const best = Math.max(
+    sumGuests,
+    numberOrNull(root?.guest_count) ?? 0,
+    numberOrNull(e?.guest_count) ?? 0,
+    numberOrNull(root?.ticket_count) ?? 0,
+  );
+  return best > 0 ? best : null;
+}
 
 const PLACE_COORDS: Record<string, { lat: number; lon: number; city: string }> = {
   sf: { lat: 37.7749, lon: -122.4194, city: 'San Francisco' },
@@ -188,12 +212,14 @@ function lumaToRow(entry: any): EventRow | null {
   const url = slug ? (slug.startsWith('http') ? slug : `https://luma.com/${slug}`) : null;
   const pin = venuePin(geo?.place_coordinate ?? geo?.coordinate ?? e?.coordinate);
   const description = plainText(entry?.description_mirror ?? e?.description_mirror ?? entry?.description ?? e?.description);
+  const guestCount = lumaGuestCount(entry, e);
   return {
     source: 'luma',
     source_id: String(id),
     title: e?.name ?? 'Untitled event',
     host,
     ...(description ? { description } : {}),
+    ...(guestCount != null ? { source_attendee_count: guestCount } : {}),
     cover_url: e?.cover_url ?? null,
     starts_at: new Date(start).toISOString(),
     venue: geo.full_address || geo.address || geo.city_state || (online ? 'Virtual' : null),
@@ -214,9 +240,15 @@ async function upsert(supabase: SupabaseClient, rows: EventRow[]): Promise<numbe
     if (!next.description) delete next.description;
     return next;
   });
+  // Guest counts are applied as targeted updates so a later row that lacks one
+  // never nulls a stored count. Keep them out of the upsert payload entirely.
+  const counts = tagged
+    .filter((row) => typeof row.source_attendee_count === 'number')
+    .map((row) => ({ source: row.source, source_id: row.source_id, count: row.source_attendee_count as number }));
+  const forUpsert = tagged.map(({ source_attendee_count: _drop, ...rest }) => rest);
   // Rows without a description must not null out a write-up already stored.
-  const withDescription = tagged.filter((row) => row.description);
-  const withoutDescription = tagged.filter((row) => !row.description);
+  const withDescription = forUpsert.filter((row) => row.description);
+  const withoutDescription = forUpsert.filter((row) => !row.description);
   for (const batch of [withDescription, withoutDescription]) {
     if (!batch.length) continue;
     const { error } = await supabase.from('events').upsert(batch, {
@@ -225,6 +257,13 @@ async function upsert(supabase: SupabaseClient, rows: EventRow[]): Promise<numbe
     });
     if (error) throw new Error(error.message);
   }
+  await mapPool(counts, 6, async (c) => {
+    await supabase
+      .from('events')
+      .update({ source_attendee_count: c.count })
+      .eq('source', c.source)
+      .eq('source_id', c.source_id);
+  });
   return tagged.length;
 }
 
@@ -240,16 +279,23 @@ async function mapPool<T>(items: T[], limit: number, fn: (item: T) => Promise<vo
   await Promise.all(workers);
 }
 
-/** Discover listings omit the write-up. The event endpoint has description_mirror. */
+/** Discover listings omit the write-up and sometimes the guest count. The event endpoint has both. */
 async function attachLumaDescriptions(rows: EventRow[]): Promise<void> {
-  const missing = rows.filter((row) => row.source === 'luma' && !row.description && row.source_id.startsWith('evt-'));
+  const missing = rows.filter(
+    (row) =>
+      row.source === 'luma' &&
+      row.source_id.startsWith('evt-') &&
+      (!row.description || row.source_attendee_count == null),
+  );
   await mapPool(missing, 6, async (row) => {
     try {
       const res = await fetch(`https://api.luma.com/event/get?event_api_id=${encodeURIComponent(row.source_id)}`);
       if (!res.ok) return;
       const data = await res.json();
       const description = plainText(data?.description_mirror);
-      if (description) row.description = description;
+      if (description && !row.description) row.description = description;
+      const guestCount = lumaGuestCount(data, data?.event);
+      if (guestCount != null) row.source_attendee_count = guestCount;
     } catch {
       // The listing still saves. The about section stays empty until a later fetch.
     }
@@ -663,6 +709,38 @@ async function backfillDescriptions(supabase: SupabaseClient): Promise<number> {
   return saved.length;
 }
 
+/** Fill the real guest count for upcoming Luma rows that don't have one yet. */
+async function backfillCounts(supabase: SupabaseClient): Promise<number> {
+  const { data, error } = await supabase
+    .from('events')
+    .select('id, source_id')
+    .eq('source', 'luma')
+    .is('source_attendee_count', null)
+    .gte('starts_at', new Date().toISOString())
+    .order('starts_at', { ascending: true })
+    .limit(120);
+  if (error) throw new Error(error.message);
+  const saved: string[] = [];
+  await mapPool((data ?? []) as { id: string; source_id: string | null }[], 6, async (row) => {
+    if (!row.source_id?.startsWith('evt-')) return;
+    try {
+      const res = await fetch(`https://api.luma.com/event/get?event_api_id=${encodeURIComponent(row.source_id)}`);
+      if (!res.ok) return;
+      const body = await res.json();
+      const guestCount = lumaGuestCount(body, body?.event);
+      if (guestCount == null) return;
+      const { error: updateError } = await supabase
+        .from('events')
+        .update({ source_attendee_count: guestCount })
+        .eq('id', row.id);
+      if (!updateError) saved.push(row.id);
+    } catch {
+      // Leave this row blank and try it on the next run.
+    }
+  });
+  return saved.length;
+}
+
 async function fetchConnectedCalendars(supabase: SupabaseClient): Promise<{ rows: EventRow[]; errors: string[] }> {
   const errors: string[] = [];
   const { data, error } = await supabase.from('event_calendars').select('source, handle, secret, label');
@@ -724,6 +802,11 @@ Deno.serve(async (req: Request) => {
 
     if (action === 'backfill-descriptions') {
       const updated = await backfillDescriptions(supabase);
+      return json({ updated });
+    }
+
+    if (action === 'backfill-counts') {
+      const updated = await backfillCounts(supabase);
       return json({ updated });
     }
 

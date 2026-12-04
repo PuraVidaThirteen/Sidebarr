@@ -120,6 +120,7 @@ create table events (
   format      event_format not null default 'In person',
   price       text,
   tags        text[] not null default '{}',
+  source_attendee_count integer,     -- real guest count from the source (Luma)
   created_at  timestamptz not null default now(),
   unique (source, source_id)
 );

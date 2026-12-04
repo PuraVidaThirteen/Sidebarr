@@ -7,7 +7,8 @@ import { visibleEvents } from '@/utils/format';
 const EVENT_SELECT =
   'id, source, title, host, cover_url, starts_at, venue, city, format, price, tags, url, event_attendees(profile_id, profiles(avatar_url))';
 const EVENT_SELECT_GEO = EVENT_SELECT.replace('city,', 'city, latitude, longitude,');
-const EVENT_SELECT_FULL = EVENT_SELECT_GEO.replace('title,', 'title, description,');
+const EVENT_SELECT_DESC = EVENT_SELECT_GEO.replace('title,', 'title, description,');
+const EVENT_SELECT_FULL = EVENT_SELECT_DESC.replace('price,', 'price, source_attendee_count,');
 
 const SOURCES: EventSource[] = ['luma', 'eventbrite', 'network', 'discovery'];
 
@@ -27,6 +28,7 @@ type EventRow = {
   price: string | null;
   tags: string[] | null;
   url: string | null;
+  source_attendee_count?: number | null;
   event_attendees: { profile_id: string; profiles: { avatar_url: string | null } | null }[] | null;
 };
 
@@ -37,6 +39,10 @@ function asSource(raw: string): EventSource {
 function rowToEvent(row: EventRow, me: string | null): NetworkEvent {
   const attendees = row.event_attendees ?? [];
   const avatars = attendees.map((a) => a.profiles?.avatar_url).filter((u): u is string => !!u);
+  const sourceCount =
+    typeof row.source_attendee_count === 'number' && row.source_attendee_count > 0
+      ? row.source_attendee_count
+      : undefined;
   return {
     id: row.id,
     title: row.title,
@@ -51,7 +57,8 @@ function rowToEvent(row: EventRow, me: string | null): NetworkEvent {
     longitude: finiteCoord(row.longitude),
     format: row.format,
     price: row.price ?? '',
-    attendeeCount: attendees.length,
+    attendeeCount: Math.max(attendees.length, sourceCount ?? 0),
+    sourceAttendeeCount: sourceCount,
     attendeeAvatars: avatars.slice(0, 4),
     tags: row.tags ?? [],
     url: row.url ?? undefined,
@@ -120,6 +127,10 @@ function descriptionMissing(message: string): boolean {
   return /description/i.test(message) && /column|schema cache/i.test(message);
 }
 
+function countMissing(message: string): boolean {
+  return /source_attendee_count/i.test(message) && /column|schema cache/i.test(message);
+}
+
 /** Events that have not started yet. */
 export async function getEvents(): Promise<NetworkEvent[]> {
   if (!supabase) return allMock();
@@ -133,6 +144,7 @@ export async function getEvents(): Promise<NetworkEvent[]> {
       .order('starts_at', { ascending: true });
 
   let { data, error } = await run(EVENT_SELECT_FULL);
+  if (error && countMissing(error.message)) ({ data, error } = await run(EVENT_SELECT_DESC));
   if (error && descriptionMissing(error.message)) ({ data, error } = await run(EVENT_SELECT_GEO));
   if (error && geoMissing(error.message)) ({ data, error } = await run(EVENT_SELECT));
   if (error) throw error;
@@ -146,6 +158,7 @@ export async function getEventById(id: string): Promise<NetworkEvent | null> {
 
   const run = (columns: string) => supabase!.from('events').select(columns).eq('id', id).maybeSingle();
   let { data, error } = await run(EVENT_SELECT_FULL);
+  if (error && countMissing(error.message)) ({ data, error } = await run(EVENT_SELECT_DESC));
   if (error && descriptionMissing(error.message)) ({ data, error } = await run(EVENT_SELECT_GEO));
   if (error && geoMissing(error.message)) ({ data, error } = await run(EVENT_SELECT));
   if (error || !data) return eventById(id) ?? null;

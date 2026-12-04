@@ -101,6 +101,8 @@ export type NetworkEvent = {
   format: EventFormat;
   price: string;
   attendeeCount: number;
+  /** Real guest count from the source platform (e.g. Luma), when known. */
+  sourceAttendeeCount?: number;
   attendeeAvatars: string[];
   tags: string[];
   goingFriends: number;
