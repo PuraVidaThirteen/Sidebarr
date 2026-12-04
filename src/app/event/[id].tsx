@@ -87,6 +87,9 @@ export default function EventDetail() {
   }
 
   const extra = Math.max(0, event.attendeeCount - event.attendeeAvatars.length);
+  const hasLocalAvatars = event.attendeeAvatars.length > 0;
+  const sourceName = event.source === 'luma' ? 'Luma' : event.source === 'eventbrite' ? 'Eventbrite' : null;
+  const countFromSource = !!event.sourceAttendeeCount && !hasLocalAvatars && !!sourceName;
   const past = isEventPast(event.startsAt);
   const assembly = event.source === 'network';
   const hasCover = Boolean(event.cover);
@@ -145,17 +148,29 @@ export default function EventDetail() {
             <InfoRow icon="pricetag-outline" title={event.price} subtitle="Ticket price" />
           </Card>
 
-          <Card padded style={styles.attendeeCard}>
-            <AvatarStack uris={event.attendeeAvatars} extra={extra} size={34} />
-            <View style={styles.flex}>
-              <AppText variant="callout">{event.attendeeCount} attending</AppText>
-              {event.goingFriends > 0 ? (
-                <AppText variant="footnote" tone="secondary">
-                  {event.goingFriends} of your connections are going
-                </AppText>
-              ) : null}
-            </View>
-          </Card>
+          {event.attendeeCount > 0 ? (
+            <Card padded style={styles.attendeeCard}>
+              {hasLocalAvatars ? (
+                <AvatarStack uris={event.attendeeAvatars} extra={extra} size={34} />
+              ) : (
+                <View style={[styles.attendeeIcon, { backgroundColor: theme.surfaceSunken }]}>
+                  <Ionicons name="people" size={18} color={theme.textSecondary} />
+                </View>
+              )}
+              <View style={styles.flex}>
+                <AppText variant="callout">{event.attendeeCount} attending</AppText>
+                {event.goingFriends > 0 ? (
+                  <AppText variant="footnote" tone="secondary">
+                    {event.goingFriends} of your connections are going
+                  </AppText>
+                ) : countFromSource ? (
+                  <AppText variant="footnote" tone="secondary">
+                    On {sourceName} · RSVP to show up for your connections
+                  </AppText>
+                ) : null}
+              </View>
+            </Card>
+          ) : null}
 
           <View style={styles.section}>
             <EventPeople eventId={event.id} />
@@ -253,6 +268,7 @@ const styles = StyleSheet.create({
   divider: { height: StyleSheet.hairlineWidth },
   flex: { flex: 1 },
   attendeeCard: { marginTop: Spacing.lg, flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  attendeeIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   section: { marginTop: Spacing.xxl },
   sectionTitle: { marginBottom: Spacing.sm },
   footer: {
