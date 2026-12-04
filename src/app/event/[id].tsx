@@ -8,6 +8,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { AvatarStack } from '@/components/avatar-stack';
 import { AssemblyHeader } from '@/components/brand/assembly-header';
+import { EventPeople } from '@/components/event/event-people';
 import { SourceBadge } from '@/components/event-card';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -155,6 +156,10 @@ export default function EventDetail() {
               ) : null}
             </View>
           </Card>
+
+          <View style={styles.section}>
+            <EventPeople eventId={event.id} />
+          </View>
 
           {event.description ? (
             <View style={styles.section}>

@@ -3,10 +3,10 @@ import type { Person } from '@/data/types';
 import { normalizeExperience, normalizeExpertise, normalizeLinkedinUrl } from '@/services/profile/outline';
 import { supabase } from '@/services/supabase/client';
 
-const PROFILE_COLS = 'id,name,headline,company,location,avatar_url,interests,open_to';
-const OUTLINE_COLS = `${PROFILE_COLS},expertise,experience,linkedin_url`;
+export const PROFILE_COLS = 'id,name,headline,company,location,avatar_url,interests,open_to';
+export const OUTLINE_COLS = `${PROFILE_COLS},expertise,experience,linkedin_url`;
 
-type ProfileRow = {
+export type ProfileRow = {
   id: string;
   name: string | null;
   headline: string | null;
@@ -22,7 +22,7 @@ type ProfileRow = {
 
 // matchScore/matchReason are filled by the matcher (rankPeople) for the viewer;
 // mutualConnections is a graph signal we compute later.
-function rowToPerson(r: ProfileRow): Person {
+export function rowToPerson(r: ProfileRow): Person {
   return {
     id: r.id,
     name: r.name ?? 'Member',
@@ -41,7 +41,7 @@ function rowToPerson(r: ProfileRow): Person {
   };
 }
 
-function outlineMissing(message: string): boolean {
+export function outlineMissing(message: string): boolean {
   return /expertise|experience|linkedin_url/i.test(message);
 }
 
