@@ -31,15 +31,32 @@ export function GroupInviteModal({
   people: Person[];
   event: NetworkEvent | null;
   onClose: () => void;
-  onStart: (message: string) => void;
+  /** Rejects with a readable error to keep the sheet open and show it. */
+  onStart: (message: string) => Promise<void>;
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
   const [variant, setVariant] = useState(0);
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const start = async () => {
+    setStarting(true);
+    setError(null);
+    try {
+      await onStart(text.trim());
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error && e.message ? e.message : 'Could not start the group chat. Try again.');
+    } finally {
+      setStarting(false);
+    }
+  };
 
   const draftFresh = () => {
     if (!event) return;
+    setError(null);
     setVariant(0);
     setText(draftGroupInvite(user, people, event, 0));
   };
@@ -103,6 +120,12 @@ export function GroupInviteModal({
             />
           </View>
 
+          {error ? (
+            <AppText variant="footnote" tone="accent">
+              {error}
+            </AppText>
+          ) : null}
+
           <View style={styles.actions}>
             <Pressable
               onPress={regenerate}
@@ -118,11 +141,9 @@ export function GroupInviteModal({
               <Button
                 label="Start group chat"
                 icon="chatbubbles"
-                disabled={!text.trim() || people.length === 0}
-                onPress={() => {
-                  onStart(text.trim());
-                  onClose();
-                }}
+                loading={starting}
+                disabled={!text.trim() || people.length === 0 || starting}
+                onPress={start}
               />
             </View>
           </View>

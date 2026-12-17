@@ -243,18 +243,15 @@ export default function NetworkMap() {
   };
   const startGroup = async (message: string) => {
     if (!inviteEvent || selectedPeople.length === 0) return;
-    try {
-      const threadId = await createGroupThread({
-        title: inviteEvent.title,
-        eventId: inviteEvent.id,
-        members: selectedPeople,
-        firstMessage: message,
-      });
-      exitInvite();
-      router.push(`/group/${threadId}` as Href);
-    } catch {
-      exitInvite();
-    }
+    // A failure propagates to the invite sheet, which stays open and says why.
+    const threadId = await createGroupThread({
+      title: inviteEvent.title,
+      eventId: inviteEvent.id,
+      members: selectedPeople,
+      firstMessage: message,
+    });
+    exitInvite();
+    router.push(`/group/${threadId}` as Href);
   };
 
   const crumbs = [{ key: 'root', label: 'Discover' }];

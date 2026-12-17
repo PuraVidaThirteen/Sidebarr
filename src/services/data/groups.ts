@@ -8,7 +8,10 @@ type CreateArgs = {
   firstMessage: string;
 };
 
-// In-memory store so the flow works end-to-end without a backend (demo/mock).
+// In-memory store, used only when the app has no backend at all (demo mode).
+// With a backend, a missing session is an error: a chat kept here would look
+// real but never reach anyone, and would vanish when the app closed.
+const SESSION_EXPIRED = 'Your session has expired. Sign out and back in, then try again.';
 const mockStore = new Map<string, { thread: GroupThread; messages: GroupMessage[] }>();
 let mockSeq = 0;
 
@@ -22,11 +25,11 @@ async function currentUid(): Promise<string | null> {
 
 /**
  * Create a group thread, add its members, and post the opening message.
- * Returns the new thread id. Falls back to an in-memory thread when there's no
- * backend so the invite flow still opens a working chat in demo mode.
+ * Returns the new thread id. Uses an in-memory thread only in demo mode.
  */
 export async function createGroupThread(args: CreateArgs): Promise<string> {
   const me = await currentUid();
+  if (supabase && !me) throw new Error(SESSION_EXPIRED);
 
   if (!supabase || !me) {
     const id = `g-mock-${(mockSeq += 1)}`;
@@ -79,7 +82,8 @@ function rowToPerson(r: Record<string, unknown>): Person {
 /** Thread metadata + members (excluding the current user). */
 export async function getGroupThread(id: string): Promise<GroupThread | null> {
   const me = await currentUid();
-  if (!supabase || !me) return mockStore.get(id)?.thread ?? null;
+  if (!supabase) return mockStore.get(id)?.thread ?? null;
+  if (!me) throw new Error(SESSION_EXPIRED);
 
   const { data: thread, error } = await supabase
     .from('group_threads')
@@ -104,7 +108,8 @@ export async function getGroupThread(id: string): Promise<GroupThread | null> {
 /** Messages in a thread, oldest → newest. */
 export async function getGroupMessages(id: string): Promise<GroupMessage[]> {
   const me = await currentUid();
-  if (!supabase || !me) return mockStore.get(id)?.messages ?? [];
+  if (!supabase) return mockStore.get(id)?.messages ?? [];
+  if (!me) throw new Error(SESSION_EXPIRED);
 
   const { data, error } = await supabase
     .from('group_messages')
@@ -128,6 +133,7 @@ export async function sendGroupMessage(id: string, body: string): Promise<GroupM
   const trimmed = body.trim();
   if (!trimmed) return null;
   const me = await currentUid();
+  if (supabase && !me) throw new Error(SESSION_EXPIRED);
 
   if (!supabase || !me) {
     const store = mockStore.get(id);
@@ -173,6 +179,7 @@ export type GroupSummary = {
 /** The current user's group threads, most-recent first — for the inbox. */
 export async function getMyGroupThreads(): Promise<GroupSummary[]> {
   const me = await currentUid();
+  if (supabase && !me) throw new Error(SESSION_EXPIRED);
 
   if (!supabase || !me) {
     return [...mockStore.values()]
