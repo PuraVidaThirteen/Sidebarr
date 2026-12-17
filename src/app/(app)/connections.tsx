@@ -36,33 +36,31 @@ export default function Connections() {
   const { user } = useAuth();
   const [items, setItems] = useState<Connection[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
-  const [attempt, setAttempt] = useState(0);
+  const latestLoad = useRef(0);
   const scrollRef = useRef<ScrollView>(null);
   useTabRoot(scrollRef);
 
   // Refetch every time the tab gains focus, so connections made on Discover
   // show up when you switch back here (tab screens stay mounted).
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      getConnections()
-        .then((data) => {
-          if (!active) return;
-          setItems(data);
-          setStatus('ready');
-        })
-        // Keep whatever loaded last; never swap in demo people.
-        .catch(() => active && setStatus((prev) => (prev === 'ready' ? prev : 'failed')));
-      return () => {
-        active = false;
-      };
-      // eslint-disable-next-line react-hooks/exhaustive-deps -- `attempt` re-runs the load on retry
-    }, [attempt]),
-  );
+  // A load that finishes after you leave the tab still applies; only a newer
+  // load replaces it. (Dropping it left the spinner up until the next visit.)
+  const load = useCallback(() => {
+    const id = ++latestLoad.current;
+    getConnections()
+      .then((data) => {
+        if (id !== latestLoad.current) return;
+        setItems(data);
+        setStatus('ready');
+      })
+      // Keep whatever loaded last; never swap in demo people.
+      .catch(() => id === latestLoad.current && setStatus((prev) => (prev === 'ready' ? prev : 'failed')));
+  }, []);
+
+  useFocusEffect(load);
 
   const retry = () => {
     setStatus('loading');
-    setAttempt((n) => n + 1);
+    load();
   };
 
   const incoming = useMemo(() => items.filter((c) => c.status === 'incoming'), [items]);

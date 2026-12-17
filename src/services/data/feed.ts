@@ -241,6 +241,8 @@ export async function getFeed(search?: string): Promise<FeedPost[]> {
   let { data, error } = await query;
   // Nested author embed can 400 if the FK isn't in PostgREST's schema cache;
   // retry without it so a freshly-written post still appears on Latest.
+  // A network failure has no PostgREST code: a second query would only fail too.
+  if (error && !error.code) throw error;
   if (error) {
     let fallback = supabase.from('feed_posts').select('id,title,body,created_at,author_id').order('created_at', { ascending: false });
     if (q) fallback = fallback.or(`title.ilike.%${q}%,body.ilike.%${q}%`);
