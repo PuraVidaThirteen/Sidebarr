@@ -41,14 +41,15 @@ function rowToPerson(r: ProfileRow): Person {
 
 /**
  * Your connections, split into incoming requests, pending sends, and accepted —
- * derived from your side of each edge. Live from Supabase when signed in.
+ * derived from your side of each edge. Demo data only when there is no backend;
+ * a missing session throws so the screen can offer a retry.
  */
 export async function getConnections(): Promise<Connection[]> {
   if (!supabase) return CONNECTIONS;
   const {
     data: { session },
   } = await supabase.auth.getSession();
-  if (!session) return CONNECTIONS;
+  if (!session) throw new Error('Sign in again to see your network.');
 
   const me = session.user.id;
   const { data: conns, error } = await supabase

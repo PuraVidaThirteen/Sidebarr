@@ -32,7 +32,7 @@ export async function getEventPeople(eventId: string): Promise<EventPeople> {
   const {
     data: { session },
   } = await supabase.auth.getSession();
-  if (!session) return mockEventPeople();
+  if (!session) return { reconnect: [], discover: [] };
   const me = session.user.id;
 
   const selectAttendees = (cols: string) =>

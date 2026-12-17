@@ -75,7 +75,8 @@ const mockNotifs: AppNotification[] = [];
 let mockSeq = 0;
 
 function seedMock() {
-  if (mock.size) return;
+  // A configured app never shows demo posts, whatever the session state.
+  if (supabase || mock.size) return;
   const now = Date.now();
   const seed = (id: string, title: string, body: string, name: string, mins: number, likes: number, fire = 0) => {
     const reactions = { ...EMPTY_REACTIONS, like: likes, fire };
@@ -220,6 +221,7 @@ async function loadReactions(postIds: string[], me: string): Promise<ReactionAgg
 /** The feed, newest first. Optional case-insensitive search over title + body. */
 export async function getFeed(search?: string): Promise<FeedPost[]> {
   const me = await uid();
+  if (supabase && !me) throw new Error('Sign in again to see the feed.');
   if (!supabase || !me) {
     seedMock();
     const q = (search ?? '').trim().toLowerCase();
@@ -401,6 +403,7 @@ export async function addComment(postId: string, body: string): Promise<FeedComm
   const b = body.trim();
   if (!b) return null;
 
+  if (supabase && !me) throw new Error('You need to be signed in to comment.');
   if (!supabase || !me) {
     seedMock();
     const m = mock.get(postId);
@@ -438,6 +441,7 @@ export async function addComment(postId: string, body: string): Promise<FeedComm
 /** Toggle one reaction emoji. Returns whether it is now on. */
 export async function toggleReaction(postId: string, key: ReactionKey, currentlyOn: boolean): Promise<boolean> {
   const me = await uid();
+  if (supabase && !me) throw new Error('You need to be signed in to react.');
   if (!supabase || !me) {
     seedMock();
     const m = mock.get(postId);

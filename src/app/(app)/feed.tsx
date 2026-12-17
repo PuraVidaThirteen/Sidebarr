@@ -8,6 +8,7 @@ import { ReactionBar } from '@/components/reaction-bar';
 import { SafetyButton } from '@/components/safety/report-block';
 import { SwipeableRow } from '@/components/swipeable-row';
 import { Avatar } from '@/components/ui/avatar';
+import { LoadError } from '@/components/ui/load-error';
 import { AppText } from '@/components/ui/text';
 import { MaxContentWidth, Radius, Spacing, Type } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
@@ -45,6 +46,7 @@ export default function Feed() {
   const listRef = useRef<FlatList<FeedPost>>(null);
   useTabRoot(listRef);
 
+  const [failed, setFailed] = useState(false);
   const load = useCallback(async (q: string) => {
     try {
       const data = await getFeed(q);
@@ -55,8 +57,9 @@ export default function Feed() {
         return pending.length ? [...pending, ...data] : data;
       });
       setRankSalt(Date.now());
+      setFailed(false);
     } catch {
-      // keep prior
+      setFailed(true); // keep prior posts
     } finally {
       setLoading(false);
     }
@@ -276,6 +279,14 @@ export default function Feed() {
             <View style={styles.empty}>
               <ActivityIndicator color={theme.primary} />
             </View>
+          ) : failed && posts.length === 0 ? (
+            <LoadError
+              what="the feed"
+              onRetry={() => {
+                setLoading(true);
+                load(search);
+              }}
+            />
           ) : (
             <View style={styles.empty}>
               <Ionicons name="newspaper-outline" size={48} color={theme.textTertiary} />

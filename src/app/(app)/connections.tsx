@@ -1,23 +1,23 @@
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ConnectionRow } from '@/components/connection-row';
 import { Avatar } from '@/components/ui/avatar';
 import { Card } from '@/components/ui/card';
+import { LoadError } from '@/components/ui/load-error';
 import { Screen } from '@/components/ui/screen';
 import { SectionHeader } from '@/components/ui/section-header';
 import { AppText } from '@/components/ui/text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
-import { CONNECTIONS } from '@/data/mock';
 import type { Connection } from '@/data/types';
 import { useTabRoot } from '@/hooks/use-tab-root';
 import { useTheme } from '@/hooks/use-theme';
 import { getConnections, setConnectionStatus } from '@/services/data/connections';
 
-function Stat({ value, label }: { value: number; label: string }) {
+function Stat({ value, label }: { value: number | string; label: string }) {
   return (
     <View style={styles.stat}>
       <AppText variant="title2" rounded>
@@ -34,7 +34,9 @@ export default function Connections() {
   const theme = useTheme();
   const router = useRouter();
   const { user } = useAuth();
-  const [items, setItems] = useState<Connection[]>(CONNECTIONS);
+  const [items, setItems] = useState<Connection[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [attempt, setAttempt] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
   useTabRoot(scrollRef);
 
@@ -44,13 +46,24 @@ export default function Connections() {
     useCallback(() => {
       let active = true;
       getConnections()
-        .then((data) => active && setItems(data))
-        .catch(() => active && setItems(CONNECTIONS));
+        .then((data) => {
+          if (!active) return;
+          setItems(data);
+          setStatus('ready');
+        })
+        // Keep whatever loaded last; never swap in demo people.
+        .catch(() => active && setStatus((prev) => (prev === 'ready' ? prev : 'failed')));
       return () => {
         active = false;
       };
-    }, []),
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- `attempt` re-runs the load on retry
+    }, [attempt]),
   );
+
+  const retry = () => {
+    setStatus('loading');
+    setAttempt((n) => n + 1);
+  };
 
   const incoming = useMemo(() => items.filter((c) => c.status === 'incoming'), [items]);
   const pending = useMemo(() => items.filter((c) => c.status === 'pending'), [items]);
@@ -83,11 +96,11 @@ export default function Connections() {
       </View>
 
       <Card padded elevated style={styles.stats}>
-        <Stat value={connected.length} label="Connections" />
+        <Stat value={status === 'ready' ? connected.length : '–'} label="Connections" />
         <View style={[styles.divider, { backgroundColor: theme.border }]} />
-        <Stat value={incoming.length} label="Requests" />
+        <Stat value={status === 'ready' ? incoming.length : '–'} label="Requests" />
         <View style={[styles.divider, { backgroundColor: theme.border }]} />
-        <Stat value={pending.length} label="Pending" />
+        <Stat value={status === 'ready' ? pending.length : '–'} label="Pending" />
       </Card>
 
       <Pressable
@@ -148,9 +161,13 @@ export default function Connections() {
       ) : null}
 
       <View style={styles.section}>
-        <SectionHeader title="Connected" subtitle={`${connected.length} people in your network`} />
+        <SectionHeader title="Connected" subtitle={status === 'ready' ? `${connected.length} people in your network` : undefined} />
         <Card padded>
-          {connected.length === 0 ? (
+          {status === 'loading' ? (
+            <ActivityIndicator color={theme.primary} />
+          ) : status === 'failed' ? (
+            <LoadError what="your network" onRetry={retry} />
+          ) : connected.length === 0 ? (
             <AppText variant="subhead" tone="secondary" style={styles.emptyText}>
               Start connecting from the Discover tab to grow your network.
             </AppText>
