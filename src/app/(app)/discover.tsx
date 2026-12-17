@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/ui/avatar';
+import { LoadError } from '@/components/ui/load-error';
 import { ConnectIntroModal } from '@/components/connect-intro-modal';
 import { PersonCard } from '@/components/person-card';
 import { AppText } from '@/components/ui/text';
@@ -37,21 +38,30 @@ export default function Discover() {
   const [candidates, setCandidates] = useState<Person[]>([]);
   const [aiRanked, setAiRanked] = useState<Person[] | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [connectTarget, setConnectTarget] = useState<Person | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const listRef = useRef<FlatList<Person>>(null);
   useTabRoot(listRef, () => setConnectTarget(null));
 
+  const loadCandidates = useCallback((isActive: () => boolean = () => true) => {
+    getCandidates()
+      .then((data) => {
+        if (isActive()) setFailed(false);
+        return data;
+      })
+      .then((data) => isActive() && setCandidates(data))
+      .catch(() => isActive() && setFailed(true))
+      .finally(() => isActive() && setLoading(false));
+  }, []);
+
   useEffect(() => {
     let active = true;
-    getCandidates()
-      .then((data) => active && setCandidates(data))
-      .catch(() => active && setCandidates([]))
-      .finally(() => active && setLoading(false));
+    loadCandidates(() => active);
     return () => {
       active = false;
     };
-  }, []);
+  }, [loadCandidates]);
 
   // Upgrade the ranking with the Claude matching agent once candidates load.
   // Fails silently → we keep the instant heuristic ranking below.
@@ -153,9 +163,13 @@ export default function Discover() {
               <AppText variant="footnote" tone="primary">
                 {connected.size > 0 ? `${connected.size} new connection${connected.size > 1 ? 's' : ''} today. ` : ''}
               </AppText>
-              {aiRanked
-                ? `AI ranked ${people.length} people by how well they fit your goals.`
-                : `We found ${people.length} people who match your goals.`}
+              {loading
+                ? 'Finding people who match your goals.'
+                : failed
+                  ? 'Your matches did not load.'
+                  : aiRanked
+                    ? `AI ranked ${people.length} people by how well they fit your goals.`
+                    : `We found ${people.length} people who match your goals.`}
             </AppText>
           </View>
 
@@ -192,6 +206,14 @@ export default function Discover() {
           <View style={styles.empty}>
             <ActivityIndicator color={theme.primary} />
           </View>
+        ) : failed ? (
+          <LoadError
+            what="your matches"
+            onRetry={() => {
+              setLoading(true);
+              loadCandidates();
+            }}
+          />
         ) : (
           <View style={styles.empty}>
             <Ionicons name="checkmark-done-circle-outline" size={56} color={theme.textTertiary} />

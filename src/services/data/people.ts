@@ -52,14 +52,14 @@ function missingPassesTable(message: string): boolean {
 /**
  * People to potentially connect with: everyone except you, anyone you already
  * have a connection with, and anyone you have skipped. Live from Supabase when
- * signed in; mock otherwise.
+ * signed in, empty when signed out; mock only when there is no backend.
  */
 export async function getCandidates(): Promise<Person[]> {
   if (!supabase) return PEOPLE;
   const {
     data: { session },
   } = await supabase.auth.getSession();
-  if (!session) return PEOPLE;
+  if (!session) return [];
 
   const me = session.user.id;
   // Only surface profiles that opted to be discoverable. Falls back gracefully
@@ -111,13 +111,13 @@ export async function passCandidate(personId: string): Promise<void> {
   throw error;
 }
 
-/** A single person's profile by id. Live from Supabase; mock fallback. */
+/** A single person's profile by id. Mock only when there is no backend. */
 export async function getPersonById(id: string): Promise<Person | null> {
   if (!supabase) return personById(id) ?? null;
   const {
     data: { session },
   } = await supabase.auth.getSession();
-  if (!session) return personById(id) ?? null;
+  if (!session) return null;
 
   let { data, error } = await supabase.from('profiles').select(OUTLINE_COLS).eq('id', id).maybeSingle();
   if (error && outlineMissing(error.message)) {

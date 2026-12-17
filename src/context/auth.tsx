@@ -14,6 +14,7 @@ import {
 
 import { OAuthWebViewHost } from '@/components/auth/oauth-webview';
 import { emailOtpEnabled, socialEnabled } from '@/config/auth';
+import { CURRENT_USER } from '@/data/mock';
 import type { AuthProviderId, User } from '@/data/types';
 import { mockSignIn } from '@/services/auth/mock';
 import { deleteMyAccount } from '@/services/safety/moderation';
@@ -81,6 +82,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const raw = await AsyncStorage.getItem(STORAGE_KEY);
         if (raw) cached = JSON.parse(raw) as User;
+        // A demo profile saved by a build with no backend is not a real session.
+        if (isSupabaseConfigured && cached?.id === CURRENT_USER.id) {
+          cached = null;
+          await AsyncStorage.removeItem(STORAGE_KEY);
+        }
       } catch {
         // start without a cache
       }

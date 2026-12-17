@@ -152,7 +152,7 @@ export async function getEvents(): Promise<NetworkEvent[]> {
   return visibleEvents((data as unknown as EventRow[]).map((row) => rowToEvent(row, me)));
 }
 
-/** A single event by id. Reads Supabase when configured; mock fallback. */
+/** A single event by id. Mock only when there is no backend. */
 export async function getEventById(id: string): Promise<NetworkEvent | null> {
   if (!supabase) return allMock().find((e) => e.id === id) ?? eventById(id) ?? null;
 
@@ -161,7 +161,7 @@ export async function getEventById(id: string): Promise<NetworkEvent | null> {
   if (error && countMissing(error.message)) ({ data, error } = await run(EVENT_SELECT_DESC));
   if (error && descriptionMissing(error.message)) ({ data, error } = await run(EVENT_SELECT_GEO));
   if (error && geoMissing(error.message)) ({ data, error } = await run(EVENT_SELECT));
-  if (error || !data) return eventById(id) ?? null;
+  if (error || !data) return null;
   const me = await uid();
   return rowToEvent(data as unknown as EventRow, me);
 }

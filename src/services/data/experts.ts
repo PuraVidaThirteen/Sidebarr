@@ -1,4 +1,3 @@
-import { PEOPLE } from '@/data/mock';
 import type { ExpertBooking, ExpertClaim, ExpertProblem, ExpertReply, User } from '@/data/types';
 import { sharesFocus } from '@/services/matching/event-focus';
 import {
@@ -10,7 +9,7 @@ import {
 /**
  * Expert problems, claims, replies, and session bookings.
  *
- * In-memory, same as the feed mock: the board works with no backend, and a
+ * In-memory and empty at launch: nothing here is saved between sessions. A
  * later Supabase store can replace the body of these functions without
  * changing the screens.
  */
@@ -49,174 +48,6 @@ export function onExpertsChanged(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-function person(id: string) {
-  const found = PEOPLE.find((p) => p.id === id);
-  if (!found) throw new Error(`Missing seed person ${id}`);
-  return found;
-}
-
-function ago(hours: number): string {
-  return new Date(Date.now() - hours * 3_600_000).toISOString();
-}
-
-function seed(): void {
-  if (store.problems.length) return;
-  const maya = person('p1');
-  const daniel = person('p2');
-  const priya = person('p3');
-  const marcus = person('p4');
-  const sofia = person('p5');
-  const jordan = person('p6');
-
-  const claim = (
-    id: string,
-    who: typeof maya,
-    subject: string,
-    text: string,
-  ): ExpertClaim => ({
-    id,
-    userId: who.id,
-    name: who.name,
-    headline: who.headline,
-    avatar: who.avatar,
-    subject,
-    claim: text,
-    status: 'admitted',
-    createdAt: ago(200),
-  });
-
-  store.claims.push(
-    claim('claim-maya', maya, 'AI / ML', 'I spent four years on product at Stripe and now back early AI companies.'),
-    claim('claim-sofia', sofia, 'AI / ML', 'I build LLM infrastructure. Retrieval and evals are the work I do every week.'),
-    claim('claim-daniel', daniel, 'Founders', 'I am a founder. I have had the cofounder conversation, and I have watched it fail.'),
-    claim('claim-jordan', jordan, 'Founders', 'I run three founder circles and sit in on the first working session.'),
-  );
-
-  const problem = (
-    id: string,
-    subject: string,
-    title: string,
-    statement: string,
-    author: typeof maya,
-    hours: number,
-  ): ExpertProblem => ({
-    id,
-    subject,
-    title,
-    statement,
-    authorId: author.id,
-    authorName: author.name,
-    createdAt: ago(hours),
-  });
-
-  store.problems.push(
-    problem(
-      'pr-vendor',
-      'AI / ML',
-      'How do I pick an LLM vendor without a research team?',
-      'We are a 6-person support product. Two vendors look the same in a demo. I need a way to choose that will still hold up in three months.',
-      daniel,
-      6,
-    ),
-    problem(
-      'pr-rag',
-      'AI / ML',
-      'Retrieval works in the demo and falls apart on customer docs.',
-      'Our pilot set is clean. The first real customer uploaded scanned PDFs and the answers got vague. Where do we start?',
-      priya,
-      30,
-    ),
-    problem(
-      'pr-tune',
-      'AI / ML',
-      'Should we fine-tune, or stay on prompts?',
-      'A design partner wants our voice in the model. Fine-tuning is what they asked for. I am not sure we have the data or the people.',
-      marcus,
-      54,
-    ),
-    problem(
-      'pr-cofounder',
-      'Founders',
-      'What should I actually decide in a cofounder conversation?',
-      'I am meeting a technical cofounder next week. I keep preparing a pitch. I think I am supposed to leave with a decision, and I do not know which one.',
-      jordan,
-      10,
-    ),
-    problem(
-      'pr-onboarding',
-      'Product',
-      'Onboarding asks for too much before the first win.',
-      'We collect role, company, and three goals before someone sees a person they might meet. Drop-off is ugly. What should the first screen actually do?',
-      sofia,
-      18,
-    ),
-  );
-
-  const reply = (
-    id: string,
-    problemId: string,
-    who: typeof maya,
-    body: string,
-    hours: number,
-  ): ExpertReply => ({
-    id,
-    problemId,
-    expertId: who.id,
-    name: who.name,
-    headline: who.headline,
-    avatar: who.avatar,
-    body,
-    createdAt: ago(hours),
-  });
-
-  store.replies.push(
-    reply(
-      're-vendor-maya',
-      'pr-vendor',
-      maya,
-      'Judge the failure you cannot afford, not the demo. For support, that is a wrong answer said with confidence. Run both vendors on 30 real tickets, scored by someone who answers those tickets today, and ask what happens when the model changes under you. The contract term matters more than the benchmark.',
-      5,
-    ),
-    reply(
-      're-vendor-sofia',
-      'pr-vendor',
-      sofia,
-      'Start with retrieval, not the model. If your docs are not split the way customers actually ask, every vendor will look mediocre. Freeze one model, fix the corpus, then swap. You will know in a week whether the vendor was the problem.',
-      4,
-    ),
-    reply(
-      're-rag-sofia',
-      'pr-rag',
-      sofia,
-      'Treat the upload as the product. Split scanned pages into sections a person would cite, drop the headers and footers, and show the source next to the answer. If you cannot point at a paragraph, do not answer.',
-      26,
-    ),
-    reply(
-      're-tune-maya',
-      'pr-tune',
-      maya,
-      'Stay on prompts until you have a few hundred examples of the voice you actually want, written by you. Fine-tuning on a thin set locks in the wrong tone. A short style note in the prompt will beat a model you cannot explain.',
-      40,
-    ),
-    reply(
-      're-cofounder-daniel',
-      'pr-cofounder',
-      daniel,
-      'Leave with a scope, not a marriage. Agree on a six-week build, who owns the customer, and what "this is not working" looks like. Equity before you have shipped together is how the conversation goes abstract.',
-      8,
-    ),
-    reply(
-      're-cofounder-jordan',
-      'pr-cofounder',
-      jordan,
-      'Decide the work, not the relationship. The pairs that last leave the first meeting with a shared customer and a date they will show each other something real. The pairs that stall leave with a shared doc about equity.',
-      7,
-    ),
-  );
-}
-
-seed();
-
 function admittedIn(subject: string): ExpertClaim[] {
   return store.claims.filter((c) => c.status === 'admitted' && sharesFocus([c.subject], [subject]));
 }
@@ -227,7 +58,6 @@ function repliesIn(subject: string): ExpertReply[] {
 }
 
 export function snapshotFor(subject: string): SubjectSnapshot {
-  seed();
   const problems = store.problems.filter((p) => sharesFocus([p.subject], [subject]));
   const experts = admittedIn(subject);
   const answers = repliesIn(subject);
@@ -243,7 +73,6 @@ export function snapshotFor(subject: string): SubjectSnapshot {
 }
 
 export async function listSubjectSnapshots(): Promise<SubjectSnapshot[]> {
-  seed();
   const labels = new Set<string>();
   store.problems.forEach((p) => labels.add(p.subject));
   store.claims.forEach((c) => labels.add(c.subject));
@@ -253,7 +82,6 @@ export async function listSubjectSnapshots(): Promise<SubjectSnapshot[]> {
 }
 
 export async function listProblems(subject: string, memberIds: string[] = []): Promise<ExpertProblem[]> {
-  seed();
   const matched = store.problems.filter((p) => sharesFocus([p.subject], [subject]));
   const experts = new Map<string, string[]>();
   for (const reply of store.replies) {
@@ -265,24 +93,20 @@ export async function listProblems(subject: string, memberIds: string[] = []): P
 }
 
 export async function listReplies(problemId: string): Promise<ExpertReply[]> {
-  seed();
   return store.replies
     .filter((r) => r.problemId === problemId)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
 export async function getExpertProblem(id: string): Promise<ExpertProblem | null> {
-  seed();
   return store.problems.find((p) => p.id === id) ?? null;
 }
 
 export async function getMyClaim(userId: string, subject: string): Promise<ExpertClaim | null> {
-  seed();
   return store.claims.find((c) => c.userId === userId && sharesFocus([c.subject], [subject])) ?? null;
 }
 
 export async function listMyBookings(askerId: string): Promise<ExpertBooking[]> {
-  seed();
   return store.bookings.filter((b) => b.askerId === askerId);
 }
 
@@ -292,7 +116,6 @@ export async function createProblem(input: {
   statement: string;
   author: Pick<User, 'id' | 'name'>;
 }): Promise<ExpertProblem> {
-  seed();
   const title = input.title.trim();
   const statement = input.statement.trim();
   const subject = input.subject.trim();
@@ -318,7 +141,6 @@ export async function applyAsExpert(input: {
   subject: string;
   claim: string;
 }): Promise<ExpertClaim> {
-  seed();
   const subject = input.subject.trim();
   const claim = input.claim.trim();
   if (!subject) throw new Error('Pick a subject.');
@@ -348,7 +170,6 @@ export async function answerProblem(input: {
   user: Pick<User, 'id' | 'name' | 'headline' | 'avatar'>;
   body: string;
 }): Promise<ExpertReply> {
-  seed();
   const problem = store.problems.find((p) => p.id === input.problemId);
   if (!problem) throw new Error('That problem is gone.');
   const claim = store.claims.find(
@@ -376,7 +197,6 @@ export async function answerProblem(input: {
 }
 
 export async function bookSession(input: { replyId: string; askerId: string }): Promise<ExpertBooking> {
-  seed();
   const reply = store.replies.find((r) => r.id === input.replyId);
   if (!reply) throw new Error('That answer is gone.');
   const problem = store.problems.find((p) => p.id === reply.problemId);

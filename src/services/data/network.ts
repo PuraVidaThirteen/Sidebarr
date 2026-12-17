@@ -20,7 +20,7 @@ function tieForStatus(status: ConnectionStatus): NetworkTie {
  * The people that make up the viewer's network for the relevance map — their
  * connections (and open requests) plus discoverable suggestions — each tagged
  * with how they're tied to the viewer so the map can tell them apart. Live from
- * Supabase when signed in; the mock roster otherwise.
+ * Supabase when configured; the mock roster only when there is no backend.
  */
 export async function getNetworkPeople(): Promise<NetworkMember[]> {
   if (!supabase) {

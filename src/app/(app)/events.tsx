@@ -7,10 +7,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AssemblyHeader } from '@/components/brand/assembly-header';
 import { EventCard } from '@/components/event-card';
 import { Avatar } from '@/components/ui/avatar';
+import { LoadError } from '@/components/ui/load-error';
 import { AppText } from '@/components/ui/text';
 import { Tag } from '@/components/ui/tag';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
-import { EVENTS } from '@/data/mock';
 import type { EventSource, NetworkEvent } from '@/data/types';
 import { useAuth } from '@/context/auth';
 import { useTabRoot } from '@/hooks/use-tab-root';
@@ -36,9 +36,10 @@ export default function Events() {
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
   const [filter, setFilter] = useState<Filter>('all');
-  const [allEvents, setAllEvents] = useState<NetworkEvent[]>(EVENTS);
+  const [allEvents, setAllEvents] = useState<NetworkEvent[]>([]);
   const [loading, setLoading] = useState(true);
-  const [live, setLive] = useState(isSupabaseConfigured);
+  const [failed, setFailed] = useState(false);
+  const live = isSupabaseConfigured && !failed;
   const listRef = useRef<FlatList<NetworkEvent>>(null);
   useTabRoot(listRef, () => setFilter('all'));
 
@@ -46,14 +47,17 @@ export default function Events() {
     getEvents()
       .then((data) => {
         setAllEvents(data);
-        setLive(isSupabaseConfigured);
+        setFailed(false);
       })
-      .catch(() => {
-        setAllEvents(EVENTS);
-        setLive(false);
-      })
+      // Keep whatever loaded last; never swap in demo events.
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
   }, []);
+
+  const retry = () => {
+    setLoading(true);
+    load();
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -115,7 +119,7 @@ export default function Events() {
                 style={[styles.dot, { backgroundColor: live ? theme.success : theme.textTertiary }]}
               />
               <AppText variant="caption" tone={live ? 'primary' : 'tertiary'}>
-                {live ? 'Live' : 'Demo data'}
+                {live ? 'Live' : isSupabaseConfigured ? 'Offline' : 'Demo data'}
               </AppText>
             </View>
           </View>
@@ -137,6 +141,8 @@ export default function Events() {
           <View style={styles.empty}>
             <ActivityIndicator color={theme.primary} />
           </View>
+        ) : failed && allEvents.length === 0 ? (
+          <LoadError what="events" onRetry={retry} />
         ) : (
           <View style={styles.empty}>
             <Ionicons name="calendar-outline" size={52} color={theme.textTertiary} />

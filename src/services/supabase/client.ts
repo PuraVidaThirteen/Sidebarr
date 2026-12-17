@@ -25,6 +25,9 @@ const isNodeSSR =
 export const supabase: SupabaseClient | null =
   url && anonKey && !isNodeSSR
     ? createClient(url, anonKey, {
+        // No silent retries: offline, each query would spend ~7s retrying before
+        // the screen could say so. Screens offer their own "Try again".
+        db: { retry: false },
         auth: {
           storage: AsyncStorage,
           autoRefreshToken: true,

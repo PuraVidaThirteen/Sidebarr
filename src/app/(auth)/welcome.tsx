@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LogoMark } from '@/components/brand/logo';
@@ -34,32 +34,49 @@ const HIGHLIGHTS: { icon: keyof typeof Ionicons.glyphMap; title: string; body: s
   },
 ];
 
+/**
+ * Screen heights in points: iPhone SE is 667, mini 812, 16e/15 844-852,
+ * 17 Pro 874, Pro Max 956. Below these, the hero and list tighten so all four
+ * highlights fit above the buttons; anything that still does not fit scrolls.
+ */
+const SHORT = 900;
+const VERY_SHORT = 720;
+
 export default function Welcome() {
   const theme = useTheme();
   const router = useRouter();
+  const { height } = useWindowDimensions();
+  const size = height < VERY_SHORT ? 'xs' : height < SHORT ? 'sm' : 'md';
+  const layout = LAYOUT[size];
 
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
+      <ScrollView style={styles.flex} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
       <LinearGradient
         colors={[theme.gradientStart, theme.gradientEnd]}
         start={{ x: 0.1, y: 0 }}
         end={{ x: 0.9, y: 1 }}
         style={styles.hero}>
         <SafeAreaView edges={['top']} style={styles.heroInner}>
-          <View style={styles.heroContent}>
-            <LogoMark size={64} />
-            <AppText variant="display" color="#FFFFFF" style={styles.heroTitle} rounded>
+          <View style={{ paddingTop: layout.heroPad, paddingBottom: layout.heroPad }}>
+            <LogoMark size={layout.logo} />
+            <AppText
+              variant={layout.title}
+              color="#FFFFFF"
+              style={{ marginTop: layout.titleGap }}
+              rounded>
               Networking,{'\n'}reimagined.
             </AppText>
-            <AppText variant="body" color="rgba(255,255,255,0.9)" style={styles.heroSub}>
-              Sidebarr brings the people, events and conversations that grow your career into one place.
-            </AppText>
+            {layout.sub ? (
+              <AppText variant={layout.sub} color="rgba(255,255,255,0.9)" style={styles.heroSub}>
+                Sidebarr brings the people, events and conversations that grow your career into one place.
+              </AppText>
+            ) : null}
           </View>
         </SafeAreaView>
       </LinearGradient>
 
-      <SafeAreaView edges={['bottom']} style={styles.body}>
-        <ScrollView style={styles.flex} contentContainerStyle={styles.highlights} showsVerticalScrollIndicator={false}>
+      <View style={[styles.highlights, { gap: layout.listGap, paddingTop: layout.listTop }]}>
           {HIGHLIGHTS.map((h) => (
             <View key={h.title} style={styles.highlight}>
               <View style={[styles.iconBadge, { backgroundColor: theme.primarySoft }]}>
@@ -73,9 +90,11 @@ export default function Welcome() {
               </View>
             </View>
           ))}
-        </ScrollView>
+      </View>
+      </ScrollView>
 
-        <View style={styles.cta}>
+      <SafeAreaView edges={['bottom']} style={[styles.body, { borderTopColor: theme.border }]}>
+        <View style={[styles.cta, { gap: layout.ctaGap }]}>
           <Button
             label="Get started"
             icon="arrow-forward"
@@ -108,12 +127,11 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   heroInner: { paddingHorizontal: Spacing.xl },
-  heroContent: { paddingTop: Spacing.huge, paddingBottom: Spacing.huge },
-  heroTitle: { marginTop: Spacing.xl },
   heroSub: { marginTop: Spacing.md, maxWidth: 340 },
-  body: { flex: 1, justifyContent: 'space-between', paddingHorizontal: Spacing.xl },
+  scroll: { flexGrow: 1 },
+  body: { paddingHorizontal: Spacing.xl, paddingTop: Spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
   flex: { flex: 1 },
-  highlights: { gap: Spacing.xl, paddingTop: Spacing.xxxl, paddingBottom: Spacing.lg },
+  highlights: { paddingHorizontal: Spacing.xl, paddingBottom: Spacing.lg },
   highlight: { flexDirection: 'row', gap: Spacing.lg, alignItems: 'flex-start' },
   iconBadge: {
     width: 44,
@@ -123,5 +141,39 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   highlightBody: { marginTop: 2 },
-  cta: { paddingBottom: Spacing.lg, gap: Spacing.md },
+  cta: { paddingBottom: Spacing.sm },
 });
+
+// Phones under VERY_SHORT drop the hero summary: the highlights carry it.
+const LAYOUT = {
+  md: {
+    heroPad: Spacing.huge,
+    logo: 64,
+    title: 'display',
+    titleGap: Spacing.xl,
+    sub: 'body',
+    listTop: Spacing.xxxl,
+    listGap: Spacing.xl,
+    ctaGap: Spacing.md,
+  },
+  sm: {
+    heroPad: Spacing.xl,
+    logo: 48,
+    title: 'display',
+    titleGap: Spacing.lg,
+    sub: 'callout',
+    listTop: Spacing.xl,
+    listGap: Spacing.lg,
+    ctaGap: Spacing.sm,
+  },
+  xs: {
+    heroPad: Spacing.lg,
+    logo: 40,
+    title: 'title1',
+    titleGap: Spacing.md,
+    sub: null,
+    listTop: Spacing.lg,
+    listGap: Spacing.md,
+    ctaGap: Spacing.sm,
+  },
+} as const;
