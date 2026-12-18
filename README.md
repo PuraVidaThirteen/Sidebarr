@@ -56,6 +56,30 @@ email") to enter — sign-in is mocked, so all five options land you in the app
 with a demo profile. The session persists across restarts; sign out from the
 Profile tab.
 
+## Releasing
+
+**App Store release.** Needed for new native packages, permissions, the icon or name, and Expo upgrades.
+Bump `version` in `app.json`, then:
+
+```bash
+npx eas-cli build --platform ios --profile production
+npx eas-cli submit --platform ios --profile production
+```
+
+**Over-the-air update.** For fixes to screens, wording and logic, from version 1.0.5 on:
+
+```bash
+npm run ota:production -- --message "What changed"
+```
+
+- An update only reaches people whose app version matches `version` in `app.json`. Publish a fix
+  from code that still has the released version, before bumping it for the next release.
+- If a native package has been added since that release, don't send an update. Bump `version` and
+  do an App Store release instead.
+- The app checks when it opens, downloads in the background, and shows the update the next time
+  it is opened.
+- To undo an update, run `npx eas-cli update:rollback`.
+
 ## Quality gates
 
 ```bash
