@@ -55,6 +55,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "test:gathering": "npx tsx src/services/matching/gathering.parse.test.ts",
+    "users": "node scripts/count-users.mjs",
     "check:auth": "node scripts/check-auth.mjs",
     "export:legal": "npx tsx scripts/export-legal-html.ts"
   },
