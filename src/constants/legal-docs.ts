@@ -1,4 +1,4 @@
-import { LEGAL_CONTACT_EMAIL, LEGAL_UPDATED } from './legal';
+import { LEGAL_CONTACT_EMAIL, PRIVACY_UPDATED, TERMS_UPDATED } from './legal';
 
 export type LegalSection = { heading: string; body: string[] };
 
@@ -11,7 +11,7 @@ export type LegalDocument = {
 
 export const TERMS_DOC: LegalDocument = {
   title: 'Sidebarr Terms of Service',
-  updated: LEGAL_UPDATED,
+  updated: TERMS_UPDATED,
   intro:
     'These Terms of Service ("Terms") govern your use of Sidebarr, the professional networking app from PuraVidaSoftware, LLC ("we," "our," or "us"), a Florida limited liability company. By creating an account or using Sidebarr, you agree to these Terms. If you do not agree, do not use the app.',
   sections: [
@@ -97,7 +97,7 @@ export const TERMS_DOC: LegalDocument = {
 
 export const PRIVACY_DOC: LegalDocument = {
   title: 'Sidebarr Privacy Policy',
-  updated: LEGAL_UPDATED,
+  updated: PRIVACY_UPDATED,
   intro:
     'This Privacy Policy explains how PuraVidaSoftware, LLC ("we," "our," or "us") collects, uses, and shares information in Sidebarr, our professional networking app. It applies to Sidebarr only, not to our other apps.',
   sections: [
@@ -117,7 +117,7 @@ export const PRIVACY_DOC: LegalDocument = {
     {
       heading: '3. Information from your device',
       body: [
-        'If you add a profile photo, the app asks for access to your photo library or camera. Location in Sidebarr is the city or place you type on your profile so we can show nearby events; we do not require background GPS tracking to use the app.',
+        'The app asks for access to your camera if you scan another member\'s code or take a profile photo, and to your photo library if you choose a photo from it. Location in Sidebarr is the city or place you type on your profile so we can show nearby events; we do not require background GPS tracking to use the app.',
       ],
     },
     {
