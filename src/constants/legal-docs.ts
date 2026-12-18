@@ -124,7 +124,7 @@ export const PRIVACY_DOC: LegalDocument = {
       heading: '4. How we use information',
       body: [
         'We use this information to operate Sidebarr: to create your account and profile, suggest people and events, send connection and message notifications you opt into, improve matching, keep the service secure, and communicate about the app.',
-        'Sidebarr uses OpenAI to suggest people and to help you set up gatherings. To do this, we send OpenAI limited profile information about you and the members being considered: name, headline, interests, location, and, where relevant, your company, what members are open to, and number of mutual connections. If you describe a gathering, we also send what you typed. We do not send OpenAI your email address, password, photo, or private messages.',
+        'Sidebarr uses OpenAI to suggest people and to help you set up gatherings. To do this, we send OpenAI limited profile information about you and the members being considered: name, headline, interests, location, and, where relevant, an internal member ID, your company, what members are open to, and number of mutual connections. If you describe a gathering, we also send what you typed. We do not send OpenAI your email address, password, photo, or private messages.',
       ],
     },
     {
