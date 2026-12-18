@@ -3206,6 +3206,11 @@ expo-constants@~57.0.13, expo-constants@~57.0.7:
   dependencies:
     "@expo/env" "~2.4.2"
 
+expo-contacts@~57.0.9:
+  version "57.0.9"
+  resolved "https://registry.yarnpkg.com/expo-contacts/-/expo-contacts-57.0.9.tgz#4f481c4b6abcc3895ff3045307a83ddaa1665974"
+  integrity sha512-i2CfPIz675E/IAfJo5z+bNPwWGtESR0W/cr/SWDPqY9bj3lVQbbw7rCNJD463MJHT78LH3ASQzqvlGjTcZSgpA==
+
 expo-crypto@~57.0.1:
   version "57.0.1"
   resolved "https://registry.yarnpkg.com/expo-crypto/-/expo-crypto-57.0.1.tgz#78aef14f4e2bf8ce067f7f6dfd54549805e35551"
