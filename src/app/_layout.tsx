@@ -54,6 +54,7 @@ function RootNavigator() {
           <Stack.Screen name="(app)" />
           <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
           <Stack.Screen name="import-contacts" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="quick-connect" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="edit-profile" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="settings-privacy" />
           <Stack.Screen name="settings-notifications" />

@@ -90,3 +90,53 @@ export async function setConnectionStatus(id: string, status: 'accepted' | 'decl
     .eq('id', id);
   if (error) throw error;
 }
+
+/**
+ * - `connected`: you are connected now (or already were)
+ * - `requested`: your request is waiting on them
+ * - `needs-their-scan`: an earlier request of yours is closed, so it is their move
+ */
+export type QuickConnectResult = 'connected' | 'requested' | 'needs-their-scan';
+
+/**
+ * Connect after scanning someone's code. If they already asked you, scanning
+ * accepts it, so two people who scan each other end up connected on the spot.
+ * Otherwise it sends a normal request. Throws when nothing was saved.
+ */
+export async function quickConnect(personId: string): Promise<QuickConnectResult> {
+  if (!supabase) return 'requested';
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session) throw new Error('Sign in again to connect.');
+
+  const me = session.user.id;
+  // RLS limits this to my own rows, so matching the other side is enough.
+  const { data, error } = await supabase
+    .from('connections')
+    .select('id,requester_id,addressee_id,status,context')
+    .or(`requester_id.eq.${personId},addressee_id.eq.${personId}`);
+  if (error) throw error;
+
+  const edges = ((data ?? []) as ConnectionRow[]).filter((c) => c.requester_id === me || c.addressee_id === me);
+  if (edges.some((c) => c.status === 'accepted')) return 'connected';
+
+  const theirs = edges.find((c) => c.requester_id === personId);
+  if (theirs) {
+    await setConnectionStatus(theirs.id, 'accepted');
+    return 'connected';
+  }
+
+  const mine = edges.find((c) => c.addressee_id === personId);
+  if (mine) return mine.status === 'pending' ? 'requested' : 'needs-their-scan';
+
+  const { error: insertError } = await supabase.from('connections').insert({
+    requester_id: me,
+    addressee_id: personId,
+    status: 'pending',
+    context: 'Scanned your code',
+  });
+  // 23505: the same request was already saved by an earlier tap.
+  if (insertError && insertError.code !== '23505') throw insertError;
+  return 'requested';
+}
