@@ -5,6 +5,7 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
 import { LoadError } from '@/components/ui/load-error';
 import { ConnectIntroModal } from '@/components/connect-intro-modal';
 import { PersonCard } from '@/components/person-card';
@@ -143,6 +144,26 @@ export default function Discover() {
             </View>
           </View>
 
+          <View style={styles.quickConnect}>
+            <View style={styles.flex}>
+              <Button
+                label="Scan code"
+                icon="scan"
+                size="md"
+                onPress={() => router.push('/quick-connect?mode=scan' as Href)}
+              />
+            </View>
+            <View style={styles.flex}>
+              <Button
+                label="My code"
+                icon="qr-code"
+                size="md"
+                variant="secondary"
+                onPress={() => router.push('/quick-connect?mode=code' as Href)}
+              />
+            </View>
+          </View>
+
           <View style={[styles.banner, { backgroundColor: theme.primarySoft }]}>
             <Ionicons name="sparkles" size={18} color={theme.primary} />
             <AppText variant="footnote" tone="secondary" style={styles.flex}>
@@ -242,6 +263,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
   },
+  quickConnect: { flexDirection: 'row', gap: Spacing.md },
   banner: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, padding: Spacing.md, borderRadius: 14 },
   sectionTitle: { marginTop: Spacing.xs },
   filters: { gap: Spacing.sm, paddingVertical: Spacing.xs, paddingRight: Spacing.xl },

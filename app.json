@@ -56,6 +56,13 @@
         }
       ],
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Sidebarr uses your camera to scan another member's code and to take a profile picture.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#5B5BD6",
