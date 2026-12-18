@@ -80,7 +80,7 @@ export default function Connections() {
     <Screen scroll scrollRef={scrollRef}>
       <View style={styles.titleRow}>
         <AppText variant="title1" rounded style={styles.flex}>
-          Your network
+          Relations
         </AppText>
         <Pressable
           onPress={() => router.push('/messages' as Href)}

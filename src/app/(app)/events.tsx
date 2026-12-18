@@ -4,7 +4,6 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AssemblyHeader } from '@/components/brand/assembly-header';
 import { EventCard } from '@/components/event-card';
 import { Avatar } from '@/components/ui/avatar';
 import { LoadError } from '@/components/ui/load-error';
@@ -91,7 +90,9 @@ export default function Events() {
       ListHeaderComponent={
         <View style={styles.header}>
           <View style={styles.titleRow}>
-            <AssemblyHeader variant="title" />
+            <AppText variant="title1" rounded style={styles.flex}>
+              Sidebarr
+            </AppText>
             <View style={styles.headerRight}>
               <Pressable
                 onPress={() => router.push('/messages' as Href)}
@@ -171,8 +172,8 @@ export default function Events() {
 const styles = StyleSheet.create({
   content: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
   header: { paddingHorizontal: Spacing.xl, gap: Spacing.sm },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  headerRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, flexShrink: 0 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, flexShrink: 0 },
   subRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm },
   flex: { flex: 1 },
   iconBtn: {
