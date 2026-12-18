@@ -4,9 +4,9 @@ import * as Haptics from 'expo-haptics';
 import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import QRCode from 'react-native-qrcode-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { BrandQr } from '@/components/brand/brand-qr';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -81,7 +81,7 @@ function MyCode({ me }: { me: User }) {
       ) : null}
       {/* Always dark on white, in dark mode too: inverted codes often fail to scan. */}
       <View style={styles.qr} accessible accessibilityRole="image" accessibilityLabel="Your Sidebarr QR code">
-        <QRCode value={connectCodeFor(me.id)} size={220} ecl="M" color="#000000" backgroundColor="#FFFFFF" />
+        <BrandQr value={connectCodeFor(me.id)} size={240} />
       </View>
       <AppText variant="footnote" tone="secondary" center>
         Have them open People in Sidebarr and tap Scan code.
@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
   segment: { flex: 1, alignItems: 'center', paddingVertical: Spacing.sm, borderRadius: Radius.sm },
   body: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', padding: Spacing.xl },
   centered: { alignItems: 'center', gap: Spacing.md },
-  qr: { padding: Spacing.lg, backgroundColor: '#FFFFFF', borderRadius: Radius.md },
+  qr: { padding: Spacing.xl, backgroundColor: '#FFFFFF', borderRadius: Radius.md },
   scanner: { gap: Spacing.lg },
   camera: { width: '100%', aspectRatio: 1, borderRadius: Radius.xl, overflow: 'hidden', backgroundColor: '#000000' },
   cameraFill: { flex: 1 },
