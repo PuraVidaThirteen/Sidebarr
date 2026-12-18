@@ -51,30 +51,27 @@ export default function ProblemDetail() {
   const [problem, setProblem] = useState<ExpertProblem | null>(null);
   const [replies, setReplies] = useState<ExpertReply[]>([]);
   const [claim, setClaim] = useState<ExpertClaim | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!!problemId);
   const [body, setBody] = useState('');
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    if (!problemId) return;
-    const row = await getExpertProblem(problemId);
-    setProblem(row);
-    if (!row || !user) {
-      setLoading(false);
-      return;
-    }
-    const [voices, mine] = await Promise.all([
-      listReplies(row.id),
-      getMyClaim(user.id, row.subject),
-    ]);
-    setReplies(voices);
-    setClaim(mine);
-    setLoading(false);
+  const load = useCallback(() => {
+    if (!problemId) return Promise.resolve();
+    return getExpertProblem(problemId)
+      .then((row) => {
+        setProblem(row);
+        if (!row || !user) return;
+        return Promise.all([listReplies(row.id), getMyClaim(user.id, row.subject)]).then(([voices, mine]) => {
+          setReplies(voices);
+          setClaim(mine);
+        });
+      })
+      .finally(() => setLoading(false));
   }, [problemId, user]);
 
   useEffect(() => {
-    load().catch(() => setLoading(false));
+    load().catch(() => {});
   }, [load]);
 
   useEffect(() => onExpertsChanged(() => {

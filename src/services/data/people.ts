@@ -1,3 +1,5 @@
+import type { PostgrestSingleResponse } from '@supabase/supabase-js';
+
 import { PEOPLE, personById } from '@/data/mock';
 import type { Person } from '@/data/types';
 import { normalizeExperience, normalizeExpertise, normalizeLinkedinUrl } from '@/services/profile/outline';
@@ -64,7 +66,11 @@ export async function getCandidates(): Promise<Person[]> {
   const me = session.user.id;
   // Only surface profiles that opted to be discoverable. Falls back gracefully
   // if the `discoverable` column hasn't been migrated (db/settings.sql) yet.
-  let profilesRes = await supabase.from('profiles').select(OUTLINE_COLS).neq('id', me).eq('discoverable', true);
+  let profilesRes: PostgrestSingleResponse<ProfileRow[]> = await supabase
+    .from('profiles')
+    .select(OUTLINE_COLS)
+    .neq('id', me)
+    .eq('discoverable', true);
   if (profilesRes.error && outlineMissing(profilesRes.error.message)) {
     profilesRes = await supabase.from('profiles').select(PROFILE_COLS).neq('id', me).eq('discoverable', true);
   }
@@ -87,7 +93,7 @@ export async function getCandidates(): Promise<Person[]> {
     (passesRes.data ?? []).forEach((row) => excluded.add(row.person_id as string));
   }
 
-  return (profilesRes.data as ProfileRow[])
+  return profilesRes.data
     .filter((p) => !excluded.has(p.id))
     .filter((p) => (p.interests?.length ?? 0) > 0) // only surface onboarded profiles
     .map(rowToPerson);

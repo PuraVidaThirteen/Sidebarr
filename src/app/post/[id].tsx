@@ -32,16 +32,13 @@ export default function PostDetail() {
 
   const [post, setPost] = useState<FeedPost | null>(null);
   const [comments, setComments] = useState<FeedComment[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadedId, setLoadedId] = useState<string | null>(null);
+  const loading = !!id && loadedId !== id;
   const [draft, setDraft] = useState('');
 
   useEffect(() => {
-    if (!id) {
-      setLoading(false);
-      return;
-    }
+    if (!id) return;
     let active = true;
-    setLoading(true);
     getPost(id)
       .then((r) => {
         if (!active) return;
@@ -51,7 +48,7 @@ export default function PostDetail() {
         }
       })
       .catch(() => {})
-      .finally(() => active && setLoading(false));
+      .finally(() => active && setLoadedId(id));
     return () => {
       active = false;
     };

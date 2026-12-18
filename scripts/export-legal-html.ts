@@ -1,3 +1,4 @@
+/// <reference types="node" />
 /**
  * Writes standalone HTML drop-ins for puravidasoftware.tech.
  * Run: node --experimental-strip-types scripts/export-legal-html.ts

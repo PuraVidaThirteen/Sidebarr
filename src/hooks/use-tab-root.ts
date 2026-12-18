@@ -29,7 +29,9 @@ function scrollToTop(node: ScrollToTopHandle | null | undefined, animated: boole
 export function useTabRoot<T extends ScrollToTopHandle>(ref?: RefObject<T | null>, onRoot?: () => void) {
   const navigation = useNavigation() as TabNavigation;
   const onRootRef = useRef(onRoot);
-  onRootRef.current = onRoot;
+  useEffect(() => {
+    onRootRef.current = onRoot;
+  });
   const pendingScroll = useRef(false);
 
   useEffect(() => {

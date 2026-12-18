@@ -41,6 +41,7 @@ export default function Feed() {
   const [algorithms, setAlgorithms] = useState<FeedAlgorithm[]>(BUILT_IN_ALGORITHMS);
   const [activeId, setActiveId] = useState(DEFAULT_ALGORITHM.id);
 
+  // When the feed last loaded. Ranking measures post age from here.
   const [rankSalt, setRankSalt] = useState(() => Date.now());
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const listRef = useRef<FlatList<FeedPost>>(null);
@@ -102,7 +103,7 @@ export default function Feed() {
   const ranked = useMemo(() => {
     const network = members.map((m) => m.person);
     const connectedIds = new Set(members.filter((m) => m.tie === 'connected').map((m) => m.person.id));
-    const ctx = buildRankContext(user, network, connectedIds, Date.now(), rankSalt);
+    const ctx = buildRankContext(user, network, connectedIds, rankSalt, rankSalt);
     return rankFeed(posts, activeAlgo, ctx).filter((p) => !dismissed.has(p.id));
   }, [posts, members, activeAlgo, user, rankSalt, dismissed]);
 

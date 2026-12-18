@@ -117,12 +117,12 @@ export default function AlgorithmEditor() {
     [isNew, id, name, description, icon, onlyMyNetwork, mutedText, interestsText, weights],
   );
 
-  const previewSalt = useMemo(() => Date.now(), []);
+  const [previewSalt] = useState(() => Date.now());
 
   const preview = useMemo(() => {
     const network = members.map((m) => m.person);
     const connectedIds = new Set(members.filter((m) => m.tie === 'connected').map((m) => m.person.id));
-    const ctx = buildRankContext(user, network, connectedIds, Date.now(), previewSalt);
+    const ctx = buildRankContext(user, network, connectedIds, previewSalt, previewSalt);
     return rankFeed(posts, draft, ctx).slice(0, 3);
   }, [posts, members, draft, user, previewSalt]);
 

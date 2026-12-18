@@ -54,9 +54,12 @@ export default function ConnectCalendar() {
     reload();
   }, [reload]);
 
-  useEffect(() => {
+  // Show the saved radius when it changes, without overwriting what's being typed.
+  const [savedRadius, setSavedRadius] = useState(user?.eventRadius);
+  if (user?.eventRadius !== savedRadius) {
+    setSavedRadius(user?.eventRadius);
     if (user?.eventRadius != null) setRadius(String(user.eventRadius));
-  }, [user?.eventRadius]);
+  }
 
   const add = async () => {
     if (saving) return;
