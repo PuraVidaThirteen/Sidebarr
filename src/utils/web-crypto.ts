@@ -25,8 +25,8 @@ export function polyfillWebCrypto() {
   };
 
   const next = {
-    getRandomValues: Crypto.getRandomValues.bind(Crypto),
-    randomUUID: Crypto.randomUUID.bind(Crypto),
+    getRandomValues: Crypto.getRandomValues.bind(Crypto) as unknown as Crypto['getRandomValues'],
+    randomUUID: Crypto.randomUUID.bind(Crypto) as Crypto['randomUUID'],
     subtle: subtle as SubtleCrypto,
   };
 

@@ -25,9 +25,6 @@ const isNodeSSR =
 export const supabase: SupabaseClient | null =
   url && anonKey && !isNodeSSR
     ? createClient(url, anonKey, {
-        // No silent retries: offline, each query would spend ~7s retrying before
-        // the screen could say so. Screens offer their own "Try again".
-        db: { retry: false },
         auth: {
           storage: AsyncStorage,
           autoRefreshToken: true,
@@ -37,5 +34,10 @@ export const supabase: SupabaseClient | null =
         },
       })
     : null;
+
+// No silent retries: offline, each query would spend ~7s retrying before the
+// screen could say so. Screens offer their own "Try again". This version of
+// supabase-js ignores a `db.retry` option, so set it on the query client.
+if (supabase) (supabase as unknown as { rest: { retry?: boolean } }).rest.retry = false;
 
 export const isSupabaseConfigured = supabase !== null;

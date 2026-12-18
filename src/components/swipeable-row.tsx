@@ -57,8 +57,8 @@ export function SwipeableRow({
   const committed = useSharedValue(0);
 
   useEffect(() => {
-    translateX.value = 0;
-    committed.value = 0;
+    translateX.set(0);
+    committed.set(0);
   }, [itemKey, committed, translateX]);
 
   const fireLeft = () => onSwipeLeft?.();
@@ -69,65 +69,65 @@ export function SwipeableRow({
     .activeOffsetX([-20, 20])
     .failOffsetY([-18, 18])
     .onUpdate((e) => {
-      if (committed.value) return;
+      if (committed.get()) return;
       const next = e.translationX;
       if (next < 0 && !onSwipeLeft) {
-        translateX.value = next / 6;
+        translateX.set(next / 6);
         return;
       }
       if (next > 0 && !onSwipeRight) {
-        translateX.value = next / 6;
+        translateX.set(next / 6);
         return;
       }
-      translateX.value = next;
+      translateX.set(next);
     })
     .onEnd((e) => {
-      if (committed.value) return;
+      if (committed.get()) return;
       const goLeft = !!onSwipeLeft && (e.translationX < -SWIPE_THRESHOLD || e.velocityX < -SWIPE_VELOCITY);
       const goRight = !!onSwipeRight && (e.translationX > SWIPE_THRESHOLD || e.velocityX > SWIPE_VELOCITY);
 
       if (goLeft) {
         runOnJS(bump)();
         if (leftAction === 'dismiss') {
-          committed.value = 1;
-          translateX.value = withTiming(-screenW, { duration: 220 }, (finished) => {
+          committed.set(1);
+          translateX.set(withTiming(-screenW, { duration: 220 }, (finished) => {
             if (finished) runOnJS(fireLeft)();
-          });
+          }));
         } else {
           runOnJS(fireLeft)();
-          translateX.value = withSpring(0, { damping: 18, stiffness: 220 });
+          translateX.set(withSpring(0, { damping: 18, stiffness: 220 }));
         }
         return;
       }
       if (goRight) {
         runOnJS(bump)();
         if (rightAction === 'dismiss') {
-          committed.value = 1;
-          translateX.value = withTiming(screenW, { duration: 220 }, (finished) => {
+          committed.set(1);
+          translateX.set(withTiming(screenW, { duration: 220 }, (finished) => {
             if (finished) runOnJS(fireRight)();
-          });
+          }));
         } else {
           runOnJS(fireRight)();
-          translateX.value = withSpring(0, { damping: 18, stiffness: 220 });
+          translateX.set(withSpring(0, { damping: 18, stiffness: 220 }));
         }
         return;
       }
-      translateX.value = withSpring(0, { damping: 18, stiffness: 220 });
+      translateX.set(withSpring(0, { damping: 18, stiffness: 220 }));
     });
 
   const cardStyle = useAnimatedStyle(() => ({
     transform: [
-      { translateX: translateX.value },
-      { rotateZ: `${interpolate(translateX.value, [-screenW, 0, screenW], [-10, 0, 10])}deg` },
+      { translateX: translateX.get() },
+      { rotateZ: `${interpolate(translateX.get(), [-screenW, 0, screenW], [-10, 0, 10])}deg` },
     ],
   }));
 
   const leftHintStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(translateX.value, [-SWIPE_THRESHOLD, -24, 0], [1, 0.4, 0]),
+    opacity: interpolate(translateX.get(), [-SWIPE_THRESHOLD, -24, 0], [1, 0.4, 0]),
   }));
 
   const rightHintStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(translateX.value, [0, 24, SWIPE_THRESHOLD], [0, 0.4, 1]),
+    opacity: interpolate(translateX.get(), [0, 24, SWIPE_THRESHOLD], [0, 0.4, 1]),
   }));
 
   return (

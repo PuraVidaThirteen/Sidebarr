@@ -8,16 +8,14 @@ import { supabase } from '@/services/supabase/client';
 export default function AuthCallback() {
   const { user } = useAuth();
   const { code } = useLocalSearchParams<{ code?: string }>();
-  const [done, setDone] = useState(!code);
+  const [exchanged, setExchanged] = useState(false);
+  const done = !code || !supabase || exchanged;
 
   useEffect(() => {
-    if (!code || !supabase) {
-      setDone(true);
-      return;
-    }
+    if (!code || !supabase) return;
     let cancelled = false;
     supabase.auth.exchangeCodeForSession(code).finally(() => {
-      if (!cancelled) setDone(true);
+      if (!cancelled) setExchanged(true);
     });
     return () => {
       cancelled = true;

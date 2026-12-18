@@ -1,21 +1,22 @@
 import { supabase } from '@/services/supabase/client';
 
-export {
+import {
   contactIdentity,
   dedupeContacts,
-  inviteMessage,
-  MAX_INVITE,
-  parseLinkedInCsv,
+  definedText,
   partitionImported,
   type ConnectionEdge,
   type ImportedContact,
   type ProfileLink,
   type SidebarrMatch,
 } from './contacts-import';
-import {
+
+export {
   contactIdentity,
   dedupeContacts,
-  definedText,
+  inviteMessage,
+  MAX_INVITE,
+  parseLinkedInCsv,
   partitionImported,
   type ConnectionEdge,
   type ImportedContact,
