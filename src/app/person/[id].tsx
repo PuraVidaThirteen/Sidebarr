@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { type Href, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConnectIntroModal } from '@/components/connect-intro-modal';
@@ -17,13 +17,26 @@ import { Tag } from '@/components/ui/tag';
 import { AppText } from '@/components/ui/text';
 import { Fill, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
-import type { Person } from '@/data/types';
+import type { ConnectionStatus, Person } from '@/data/types';
 import { pluralize } from '@/utils/format';
 import { useTheme } from '@/hooks/use-theme';
+import { getConnectionWith, setConnectionStatus } from '@/services/data/connections';
 import { getMessages } from '@/services/data/messages';
 import { getPersonById, sendConnectionRequest } from '@/services/data/people';
 import { scorePerson } from '@/services/matching';
 import { relevanceScore } from '@/services/matching/relevance';
+
+/** `checking` until we know; `unknown` when the lookup failed, so a tap checks again. */
+type Link = { status: ConnectionStatus | 'none' | 'checking' | 'unknown'; connectionId?: string };
+
+const CONNECT_BUTTON = {
+  none: { label: 'Connect', icon: 'person-add' },
+  checking: { label: 'Connect', icon: 'person-add' },
+  unknown: { label: 'Connect', icon: 'person-add' },
+  pending: { label: 'Request sent', icon: 'checkmark' },
+  incoming: { label: 'Accept request', icon: 'checkmark' },
+  connected: { label: 'Connected', icon: 'checkmark' },
+} as const;
 
 export default function PersonDetail() {
   const theme = useTheme();
@@ -34,7 +47,7 @@ export default function PersonDetail() {
 
   const [person, setPerson] = useState<Person | null>(null);
   const [loading, setLoading] = useState(true);
-  const [connected, setConnected] = useState(false);
+  const [link, setLink] = useState<Link>({ status: 'checking' });
   const [introOpen, setIntroOpen] = useState(false);
   const [lastActivityAt, setLastActivityAt] = useState<string | null>(null);
 
@@ -58,6 +71,26 @@ export default function PersonDetail() {
       active = false;
     };
   }, [id, user]);
+
+  const checkLink = useCallback(async (): Promise<Link> => {
+    try {
+      const current = await getConnectionWith(id);
+      return current ? { status: current.status, connectionId: current.id } : { status: 'none' };
+    } catch {
+      return { status: 'unknown' };
+    }
+  }, [id]);
+
+  // Check on every visit: they may have accepted since you last looked.
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      checkLink().then((next) => active && setLink(next));
+      return () => {
+        active = false;
+      };
+    }, [checkLink]),
+  );
 
   // Recent-activity signal for the match radar: when we last messaged.
   useEffect(() => {
@@ -86,6 +119,42 @@ export default function PersonDetail() {
       </SafeAreaView>
     );
   }
+
+  const onConnectPress = async () => {
+    if (link.status === 'none') return setIntroOpen(true);
+    if (link.status === 'incoming' && link.connectionId) {
+      setLink({ ...link, status: 'connected' }); // optimistic
+      try {
+        await setConnectionStatus(link.connectionId, 'accepted');
+      } catch {
+        setLink(link);
+        Alert.alert('Could not accept', 'Try again in a moment.');
+      }
+      return;
+    }
+    if (link.status === 'unknown') {
+      setLink({ status: 'checking' });
+      const next = await checkLink();
+      setLink(next);
+      if (next.status === 'none') setIntroOpen(true);
+      if (next.status === 'unknown') Alert.alert('Could not connect', 'Check your connection and try again.');
+    }
+  };
+
+  const sendRequest = async (message: string) => {
+    setLink({ status: 'pending' }); // optimistic
+    try {
+      await sendConnectionRequest(person.id, message);
+    } catch (error) {
+      // 23505: the same request was already saved.
+      if ((error as { code?: string }).code === '23505') return;
+      setLink({ status: 'none' });
+      Alert.alert('Request not sent', 'Try again in a moment.');
+    }
+  };
+
+  const connectButton = CONNECT_BUTTON[link.status];
+  const linkSettled = link.status === 'connected' || link.status === 'pending';
 
   const relevance = user ? relevanceScore(user, person, { lastActivityAt }) : null;
 
@@ -214,11 +283,11 @@ export default function PersonDetail() {
         </View>
         <View style={styles.connectBtn}>
           <Button
-            label={connected ? 'Request sent' : 'Connect'}
-            icon={connected ? 'checkmark' : 'person-add'}
-            variant={connected ? 'secondary' : 'primary'}
-            disabled={connected}
-            onPress={() => setIntroOpen(true)}
+            label={connectButton.label}
+            icon={connectButton.icon}
+            variant={linkSettled ? 'secondary' : 'primary'}
+            disabled={linkSettled || link.status === 'checking'}
+            onPress={onConnectPress}
           />
         </View>
       </View>
@@ -229,10 +298,7 @@ export default function PersonDetail() {
           user={user}
           person={person}
           onClose={() => setIntroOpen(false)}
-          onSend={(message) => {
-            setConnected(true);
-            sendConnectionRequest(person.id, message).catch(() => {});
-          }}
+          onSend={sendRequest}
         />
       ) : null}
     </View>
