@@ -102,6 +102,25 @@ export default function Connections() {
       </Card>
 
       <Pressable
+        onPress={() => router.push('/invite-friends' as Href)}
+        style={({ pressed }) => [
+          styles.importRow,
+          { backgroundColor: theme.surface, borderColor: theme.border, opacity: pressed ? 0.8 : 1 },
+        ]}
+        accessibilityRole="button">
+        <View style={[styles.importIcon, { backgroundColor: theme.primary }]}>
+          <Ionicons name="person-add" size={20} color={theme.onPrimary} />
+        </View>
+        <View style={styles.importText}>
+          <AppText variant="callout">Invite Friends</AppText>
+          <AppText variant="footnote" tone="secondary">
+            Search your contacts, or type a number or email
+          </AppText>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={theme.textTertiary} />
+      </Pressable>
+
+      <Pressable
         onPress={() => router.push('/import-contacts' as Href)}
         style={({ pressed }) => [
           styles.importRow,
