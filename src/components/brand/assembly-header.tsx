@@ -6,11 +6,11 @@ import { AppText } from '@/components/ui/text';
 import { Fill, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-type AssemblyHeaderVariant = 'hero' | 'compact' | 'title' | 'cover';
+type AssemblyHeaderVariant = 'hero' | 'compact' | 'cover';
 
 /**
  * Branded lockup for Assembly gatherings: Network mark + wordmark.
- * `cover` fills an event hero; `title` is the Events tab; `compact` sits in a nav bar; `hero` is the compose card.
+ * `cover` fills an event hero; `compact` sits in a nav bar; `hero` is the compose card.
  */
 export function AssemblyHeader({
   compact = false,
@@ -21,8 +21,7 @@ export function AssemblyHeader({
 }) {
   const theme = useTheme();
   const mode: AssemblyHeaderVariant = variant ?? (compact ? 'compact' : 'hero');
-  const mark = mode === 'cover' ? 64 : mode === 'hero' ? 40 : mode === 'title' ? 36 : 28;
-  const onBrand = mode !== 'title';
+  const mark = mode === 'cover' ? 64 : mode === 'hero' ? 40 : 28;
 
   const lockup =
     mode === 'cover' ? (
@@ -41,15 +40,15 @@ export function AssemblyHeader({
         </View>
       </View>
     ) : (
-      <View style={[styles.lockup, mode !== 'hero' && styles.lockupCompact, mode === 'title' && styles.lockupTitle]}>
+      <View style={[styles.lockup, mode !== 'hero' && styles.lockupCompact]}>
         <LogoMark size={mark} />
         <View style={styles.copy}>
-          <AppText variant="caption" color={onBrand ? 'rgba(255,255,255,0.78)' : undefined} tone="secondary" rounded>
+          <AppText variant="caption" color="rgba(255,255,255,0.78)" rounded>
             SIDEBARR
           </AppText>
           <AppText
-            variant={mode === 'compact' ? 'headline' : mode === 'title' ? 'title1' : 'title2'}
-            color={onBrand ? '#FFFFFF' : undefined}
+            variant={mode === 'compact' ? 'headline' : 'title2'}
+            color="#FFFFFF"
             rounded
             numberOfLines={1}>
             Sidebarr
@@ -62,8 +61,6 @@ export function AssemblyHeader({
         </View>
       </View>
     );
-
-  if (mode === 'title') return lockup;
 
   if (mode === 'compact') {
     return (
@@ -119,6 +116,5 @@ const styles = StyleSheet.create({
   coverCopy: { alignItems: 'center', gap: 2 },
   lockup: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   lockupCompact: { gap: Spacing.sm },
-  lockupTitle: { flex: 1, minWidth: 0, flexShrink: 1 },
   copy: { gap: 1, flexShrink: 1 },
 });
