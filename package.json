@@ -28,6 +28,7 @@
     "expo-status-bar": "~57.0.1",
     "expo-symbols": "~57.0.2",
     "expo-system-ui": "~57.0.2",
+    "expo-updates": "~57.0.29",
     "expo-web-browser": "~57.0.2",
     "qrcode": "^1.5.4",
     "react": "19.2.3",
@@ -57,6 +58,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "test:gathering": "npx tsx src/services/matching/gathering.parse.test.ts",
+    "ota:preview": "npx eas-cli update --channel preview --environment production",
+    "ota:production": "npx eas-cli update --channel production --environment production",
     "users": "node scripts/count-users.mjs",
     "check:auth": "node scripts/check-auth.mjs",
     "export:legal": "npx tsx scripts/export-legal-html.ts"
