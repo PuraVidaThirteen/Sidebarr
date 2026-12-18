@@ -1,6 +1,7 @@
 import { CONNECTIONS } from '@/data/mock';
 import type { Connection, ConnectionStatus, Person } from '@/data/types';
 import { supabase } from '@/services/supabase/client';
+import { currentEdges } from '@/utils/connection-status';
 
 const PROFILE_COLS = 'id,name,headline,company,location,avatar_url,interests,open_to';
 
@@ -58,8 +59,8 @@ export async function getConnections(): Promise<Connection[]> {
     .neq('status', 'declined'); // RLS already limits to my rows
   if (error) throw error;
 
-  const rows = (conns ?? []) as ConnectionRow[];
-  const otherIds = [...new Set(rows.map((c) => (c.requester_id === me ? c.addressee_id : c.requester_id)))];
+  const edges = currentEdges(me, (conns ?? []) as ConnectionRow[]);
+  const otherIds = [...edges.keys()];
 
   const people: Record<string, Person> = {};
   if (otherIds.length) {
@@ -69,16 +70,34 @@ export async function getConnections(): Promise<Connection[]> {
     });
   }
 
-  return rows
-    .map((c): Connection | null => {
-      const otherId = c.requester_id === me ? c.addressee_id : c.requester_id;
+  return [...edges]
+    .map(([otherId, { edge, status }]): Connection | null => {
       const person = people[otherId];
       if (!person) return null;
-      let status: ConnectionStatus = 'connected';
-      if (c.status === 'pending') status = c.addressee_id === me ? 'incoming' : 'pending';
-      return { id: c.id, person, status, context: c.context ?? '', lastActivity: '' };
+      return { id: edge.id, person, status, context: edge.context ?? '', lastActivity: '' };
     })
     .filter((c): c is Connection => c !== null);
+}
+
+/** Where you stand with one person, or null when there is no open request or connection. */
+export async function getConnectionWith(personId: string): Promise<{ id: string; status: ConnectionStatus } | null> {
+  if (!supabase) {
+    const demo = CONNECTIONS.find((c) => c.person.id === personId);
+    return demo ? { id: demo.id, status: demo.status } : null;
+  }
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session) throw new Error('Sign in again to see your network.');
+
+  const { data, error } = await supabase
+    .from('connections')
+    .select('id,requester_id,addressee_id,status,context')
+    .or(`requester_id.eq.${personId},addressee_id.eq.${personId}`);
+  if (error) throw error;
+
+  const current = currentEdges(session.user.id, (data ?? []) as ConnectionRow[]).get(personId);
+  return current ? { id: current.edge.id, status: current.status } : null;
 }
 
 /** Accept or decline a connection. No-op in mock mode. */
