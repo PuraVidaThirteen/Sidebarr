@@ -20,13 +20,6 @@ import { useTheme } from '@/hooks/use-theme';
 import { rankPeople, rankWithAgent } from '@/services/matching';
 import { getCandidates, passCandidate, sendConnectionRequest } from '@/services/data/people';
 
-function greeting() {
-  const h = new Date().getHours();
-  if (h < 12) return 'Good morning';
-  if (h < 18) return 'Good afternoon';
-  return 'Good evening';
-}
-
 export default function Discover() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -85,8 +78,6 @@ export default function Discover() {
       .filter((p) => !filter || p.interests.includes(filter));
   }, [aiRanked, user, candidates, dismissed, connected, filter]);
 
-  const firstName = user?.name?.split(' ')[0] ?? 'there';
-
   // Tapping Connect opens the intro modal; the request is sent once the user
   // confirms (so the AI-drafted note goes out with it).
   const handleConnect = (p: Person) => setConnectTarget(p);
@@ -134,14 +125,9 @@ export default function Discover() {
       ListHeaderComponent={
         <View style={styles.header}>
           <View style={styles.topRow}>
-            <View style={styles.flex}>
-              <AppText variant="footnote" tone="secondary">
-                {greeting()},
-              </AppText>
-              <AppText variant="title1" rounded>
-                {firstName}
-              </AppText>
-            </View>
+            <AppText variant="title1" rounded style={styles.flex}>
+              People
+            </AppText>
             <View style={styles.actions}>
               <Pressable
                 onPress={() => router.push('/messages' as Href)}
