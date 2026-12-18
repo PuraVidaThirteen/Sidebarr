@@ -23,6 +23,7 @@ export default function GroupChat() {
   const [thread, setThread] = useState<GroupThread | null>(null);
   const [messages, setMessages] = useState<GroupMessage[]>([]);
   const [draft, setDraft] = useState('');
+  const [sendError, setSendError] = useState<string | null>(null);
   const listRef = useRef<FlatList<GroupMessage>>(null);
 
   useEffect(() => {
@@ -68,10 +69,15 @@ export default function GroupChat() {
     setMessages((prev) => [...prev, optimistic]);
     scrollToEnd();
     try {
+      setSendError(null);
       const saved = await sendGroupMessage(id, body);
-      if (saved) setMessages((prev) => prev.map((m) => (m.id === optimistic.id ? saved : m)));
-    } catch {
-      // keep the optimistic bubble
+      if (!saved) throw new Error('That message was not sent. Try again.');
+      setMessages((prev) => prev.map((m) => (m.id === optimistic.id ? saved : m)));
+    } catch (e) {
+      // Not sent: take the bubble back out and return the text to the box.
+      setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
+      setDraft((current) => current || body);
+      setSendError(e instanceof Error && e.message ? e.message : 'That message was not sent. Try again.');
     }
   };
 
@@ -158,6 +164,11 @@ export default function GroupChat() {
           }}
         />
 
+        {sendError ? (
+          <AppText variant="footnote" tone="accent" style={styles.sendError}>
+            {sendError}
+          </AppText>
+        ) : null}
         <View style={[styles.inputRow, { borderTopColor: theme.border, backgroundColor: theme.background }]}>
           <View style={[styles.inputWrap, { backgroundColor: theme.surfaceSunken }]}>
             <TextInput
@@ -197,6 +208,7 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   stackItem: { borderRadius: 999, borderWidth: 2 },
   list: { padding: Spacing.lg, gap: Spacing.sm, flexGrow: 1 },
+  sendError: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xs },
   bubbleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.xs },
   rowMine: { justifyContent: 'flex-end' },
   rowTheirs: { justifyContent: 'flex-start' },
