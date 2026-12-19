@@ -3,7 +3,8 @@
  * How many people have registered for Sidebarr. Read-only.
  *
  *   npm run users
- *   npm run users -- --emails    also list names and emails, newest first
+ *   npm run users -- --emails    also list everyone who signed up, newest first,
+ *                                and whether they confirmed their email
  *
  * Counts Supabase Auth accounts, not `profiles` rows, because profiles also
  * holds the seeded demo people. Needs the Supabase CLI, logged in
@@ -75,7 +76,8 @@ try {
   const users = await allUsers(url, key);
   const guests = users.filter((user) => user.is_anonymous);
   const accounts = users.filter((user) => !user.is_anonymous);
-  const registered = accounts.filter((user) => user.email_confirmed_at || user.phone_confirmed_at);
+  const isConfirmed = (user) => Boolean(user.email_confirmed_at || user.phone_confirmed_at);
+  const registered = accounts.filter(isConfirmed);
   const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
   const recent = registered.filter((user) => Date.parse(user.created_at) >= weekAgo);
 
@@ -88,11 +90,12 @@ try {
   if (args.includes('--emails')) {
     const names = await profileNames(url, key);
     const nameOf = (user) => names.get(user.id) || '(no name)';
-    const width = Math.max(0, ...registered.map((user) => nameOf(user).length));
-    console.log('\nRegistered people, newest first:');
-    registered.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
-    for (const user of registered) {
-      console.log(`  ${user.created_at.slice(0, 10)}  ${nameOf(user).padEnd(width)}  ${user.email || '(no email)'}`);
+    const width = Math.max(0, ...accounts.map((user) => nameOf(user).length));
+    console.log('\nEveryone who signed up, newest first:');
+    accounts.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    for (const user of accounts) {
+      const status = isConfirmed(user) ? 'confirmed' : 'NOT CONFIRMED';
+      console.log(`  ${user.created_at.slice(0, 10)}  ${nameOf(user).padEnd(width)}  ${status.padEnd(13)}  ${user.email || '(no email)'}`);
     }
   }
 } catch (error) {
