@@ -14,6 +14,8 @@ import { Fill, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import type { AuthProviderId } from '@/data/types';
 import { useTheme } from '@/hooks/use-theme';
+import { APP_BUILD, APP_VERSION, latestUpdate } from '@/utils/app-version';
+import { confirmDeleteAccount } from '@/utils/confirm-delete-account';
 import { DEFAULT_EVENT_RADIUS_MILES } from '@/utils/geo';
 
 const PROVIDER_META: Record<AuthProviderId, { icon: keyof typeof Ionicons.glyphMap; label: string }> = {
@@ -38,14 +40,14 @@ function Row({
   onPress?: () => void;
 }) {
   const theme = useTheme();
-  const color = danger ? theme.accent : theme.text;
+  const color = danger ? theme.danger : theme.text;
   return (
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [styles.settingRow, { opacity: pressed ? 0.6 : 1 }]}
       accessibilityRole="button">
-      <View style={[styles.settingIcon, { backgroundColor: danger ? theme.accentSoft : theme.surfaceSunken }]}>
-        <Ionicons name={icon} size={18} color={danger ? theme.accent : theme.textSecondary} />
+      <View style={[styles.settingIcon, { backgroundColor: danger ? theme.dangerSoft : theme.surfaceSunken }]}>
+        <Ionicons name={icon} size={18} color={danger ? theme.danger : theme.textSecondary} />
       </View>
       <AppText variant="callout" color={color} style={styles.flex}>
         {label}
@@ -57,6 +59,17 @@ function Row({
       ) : null}
       {onPress && !value ? <Ionicons name="chevron-forward" size={18} color={theme.textTertiary} /> : null}
     </Pressable>
+  );
+}
+
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.infoRow} accessible accessibilityLabel={`${label}: ${value}`}>
+      <AppText variant="callout">{label}</AppText>
+      <AppText variant="callout" tone="secondary">
+        {value}
+      </AppText>
+    </View>
   );
 }
 
@@ -83,25 +96,6 @@ export default function Profile() {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Sign out', style: 'destructive', onPress: () => signOut() },
     ]);
-  };
-
-  const confirmDelete = () => {
-    Alert.alert(
-      'Delete account',
-      'This permanently deletes your profile, messages, and connections. This cannot be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete account',
-          style: 'destructive',
-          onPress: () => {
-            deleteAccount().catch((error: Error) =>
-              Alert.alert('Could not delete account', error.message || 'Try again in a moment.'),
-            );
-          },
-        },
-      ],
-    );
   };
 
   return (
@@ -261,14 +255,34 @@ export default function Profile() {
             <View style={[styles.rowDivider, { backgroundColor: theme.border }]} />
             <Row icon="help-circle-outline" label="Help & support" onPress={openSupport} />
             <View style={[styles.rowDivider, { backgroundColor: theme.border }]} />
-            <Row icon="log-out-outline" label="Sign out" danger onPress={confirmSignOut} />
-            <View style={[styles.rowDivider, { backgroundColor: theme.border }]} />
-            <Row icon="trash-outline" label="Delete account" danger onPress={confirmDelete} />
+            <Row icon="log-out-outline" label="Sign out" onPress={confirmSignOut} />
           </Card>
 
-          <AppText variant="caption" tone="tertiary" center style={styles.version}>
-            Sidebarr · v1.0.0
+          <AppText variant="headline" accessibilityRole="header" style={styles.aboutTitle}>
+            About
           </AppText>
+          <Card padded style={styles.settings}>
+            <InfoRow label="Version" value={APP_VERSION} />
+            <View style={[styles.infoDivider, { backgroundColor: theme.border }]} />
+            <InfoRow label="Build" value={APP_BUILD} />
+            <View style={[styles.infoDivider, { backgroundColor: theme.border }]} />
+            <InfoRow label="Latest update" value={latestUpdate()} />
+          </Card>
+
+          <View style={styles.dangerHeader}>
+            <View style={[styles.dangerLine, { backgroundColor: theme.danger }]} />
+            <Ionicons name="warning" size={16} color={theme.danger} />
+            <AppText variant="callout" color={theme.danger} accessibilityRole="header">
+              Danger
+            </AppText>
+            <View style={[styles.dangerLine, { backgroundColor: theme.danger }]} />
+          </View>
+          <AppText variant="footnote" tone="secondary" center>
+            Deleting your account permanently removes your profile, messages, and connections. This can’t be undone.
+          </AppText>
+          <Card padded style={[styles.dangerCard, styles.settings]}>
+            <Row icon="trash-outline" label="Delete account" danger onPress={() => confirmDeleteAccount(deleteAccount)} />
+          </Card>
         </View>
       </ScrollView>
     </View>
@@ -311,7 +325,12 @@ const styles = StyleSheet.create({
   settings: { paddingVertical: Spacing.xs },
   settingRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md },
   settingIcon: { width: 36, height: 36, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
+  dangerHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginTop: Spacing.huge, marginBottom: Spacing.sm },
+  dangerLine: { flex: 1, height: 1 },
+  dangerCard: { marginTop: Spacing.md },
   flex: { flex: 1 },
   rowDivider: { height: StyleSheet.hairlineWidth, marginLeft: 48 },
-  version: { marginTop: Spacing.xxl },
+  aboutTitle: { marginTop: Spacing.xxl, marginBottom: Spacing.md },
+  infoRow: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.md, paddingVertical: Spacing.md },
+  infoDivider: { height: StyleSheet.hairlineWidth },
 });

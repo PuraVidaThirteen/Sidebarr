@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, Redirect, useRouter } from 'expo-router';
-import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Card } from '@/components/ui/card';
@@ -8,6 +8,7 @@ import { AppText } from '@/components/ui/text';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import { useTheme } from '@/hooks/use-theme';
+import { confirmDeleteAccount } from '@/utils/confirm-delete-account';
 
 export default function PrivacySettings() {
   const theme = useTheme();
@@ -33,8 +34,8 @@ export default function PrivacySettings() {
             <View style={styles.flex}>
               <AppText variant="callout">Discoverable profile</AppText>
               <AppText variant="footnote" tone="secondary" style={styles.desc}>
-                When on, people can find you in Discover and send you connection requests. Turn off to go private —
-                you can still reach out to others.
+                When on, people can find you in recommendations, or by your name, email, or phone number, and send you
+                connection requests. Turn off to go private — you can still reach out to others.
               </AppText>
             </View>
             <Switch
@@ -52,26 +53,9 @@ export default function PrivacySettings() {
 
         <Card padded>
           <Pressable
-            onPress={() =>
-              Alert.alert(
-                'Delete account',
-                'This permanently deletes your profile, messages, and connections. This cannot be undone.',
-                [
-                  { text: 'Cancel', style: 'cancel' },
-                  {
-                    text: 'Delete account',
-                    style: 'destructive',
-                    onPress: () => {
-                      deleteAccount().catch((error: Error) =>
-                        Alert.alert('Could not delete account', error.message || 'Try again in a moment.'),
-                      );
-                    },
-                  },
-                ],
-              )
-            }
+            onPress={() => confirmDeleteAccount(deleteAccount)}
             accessibilityRole="button">
-            <AppText variant="callout" color={theme.accent}>
+            <AppText variant="callout" color={theme.danger}>
               Delete account
             </AppText>
             <AppText variant="footnote" tone="secondary" style={styles.desc}>

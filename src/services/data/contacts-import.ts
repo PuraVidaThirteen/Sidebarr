@@ -1,5 +1,6 @@
 import { linkedinSlug } from '../profile/outline';
 import { parseCsv } from '../../utils/csv';
+import { showInviteCode } from '../../utils/invite-code';
 
 export type ImportedContact = {
   id?: string;
@@ -69,10 +70,13 @@ export function dedupeContacts(contacts: ImportedContact[]): ImportedContact[] {
 /** Public App Store listing. Shared invites point here so people can download Sidebarr. */
 export const SIDEBARR_APP_STORE_URL = 'https://apps.apple.com/app/sidebarr/id6829309201';
 
-export function inviteMessage(names: string[]): string {
+/** With a code, whoever gets this can connect with the sender right after joining. */
+export function inviteMessage(names: string[], code?: string | null): string {
   const first = names.length === 1 ? names[0]?.trim().split(/\s+/)[0] : '';
   const hello = first ? `Hi ${first} — ` : '';
-  return `${hello}I'm on Sidebarr and would like to connect with you there.\nDownload Sidebarr: ${SIDEBARR_APP_STORE_URL}`;
+  const message = `${hello}I'm on Sidebarr and would like to connect with you there.\nDownload Sidebarr: ${SIDEBARR_APP_STORE_URL}`;
+  if (!code) return message;
+  return `${message}\nThen open People, tap Find someone, and enter my invite code: ${showInviteCode(code)}`;
 }
 
 /**

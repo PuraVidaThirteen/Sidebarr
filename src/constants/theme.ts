@@ -49,6 +49,8 @@ export const Colors = {
 
     accent: brand.coral500,
     accentSoft: '#FFECE8',
+    danger: '#D92D20',
+    dangerSoft: '#FEE9E7',
 
     success: brand.mint500,
     successSoft: '#DEF5EE',
@@ -82,6 +84,8 @@ export const Colors = {
 
     accent: brand.coral400,
     accentSoft: '#3A211D',
+    danger: '#FF6961',
+    dangerSoft: '#3B1A19',
 
     success: brand.mint500,
     successSoft: '#12281F',

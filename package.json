@@ -60,6 +60,8 @@
     "lint": "expo lint",
     "test:gathering": "npx tsx src/services/matching/gathering.parse.test.ts",
     "ota:preview": "npx eas-cli update --channel preview --environment production",
+    "ota:testflight": "npx eas-cli update --channel testflight --environment production",
+    "ota:promote": "npx eas-cli update:republish --channel testflight --destination-channel production",
     "ota:production": "npx eas-cli update --channel production --environment production",
     "users": "node scripts/count-users.mjs",
     "check:auth": "node scripts/check-auth.mjs",

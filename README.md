@@ -72,13 +72,24 @@ npx eas-cli submit --platform ios --profile production
 npm run ota:production -- --message "What changed"
 ```
 
-- An update only reaches people whose app version matches `version` in `app.json`. Publish a fix
-  from code that still has the released version, before bumping it for the next release.
-- If a native package has been added since that release, don't send an update. Bump `version` and
-  do an App Store release instead.
+- An update only reaches apps built with the same `runtimeVersion` as `app.json`. It names the app
+  version whose native parts this code needs, so it can be older than `version`.
+- If a native package, permission or Expo upgrade has been added, don't send an update. Set
+  `runtimeVersion` to the new `version` and do an App Store release instead.
 - The app checks when it opens, downloads in the background, and shows the update the next time
   it is opened.
 - To undo an update, run `npx eas-cli update:rollback`.
+
+**Try an update in TestFlight first.** The `testflight` build profile makes an app that listens to
+its own channel, so App Store users don't get what you send it. Don't release that build.
+
+```bash
+npm run ota:testflight -- --message "What changed"   # only the TestFlight build gets it
+npm run ota:promote                                   # send that same update to everyone
+```
+
+**Database.** Run new files in `db/` before sending code that needs them.
+`bash db/find-people.test.sh` checks `find-people.sql` on a local Postgres.
 
 ## Quality gates
 

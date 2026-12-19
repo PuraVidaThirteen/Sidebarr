@@ -11,7 +11,7 @@ import { ConnectIntroModal } from '@/components/connect-intro-modal';
 import { PersonCard } from '@/components/person-card';
 import { AppText } from '@/components/ui/text';
 import { Tag } from '@/components/ui/tag';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import { INTEREST_POOL } from '@/data/mock';
 import type { Person } from '@/data/types';
@@ -144,6 +144,20 @@ export default function Discover() {
             </View>
           </View>
 
+          <Pressable
+            onPress={() => router.push('/find-people' as Href)}
+            accessibilityRole="button"
+            accessibilityLabel="Find someone"
+            style={({ pressed }) => [
+              styles.find,
+              { backgroundColor: theme.surface, borderColor: theme.border, opacity: pressed ? 0.8 : 1 },
+            ]}>
+            <Ionicons name="search" size={20} color={theme.textTertiary} />
+            <AppText variant="body" tone="tertiary" numberOfLines={1} style={styles.flex}>
+              Find someone by name, email, or phone
+            </AppText>
+          </Pressable>
+
           <View style={styles.quickConnect}>
             <View style={styles.flex}>
               <Button
@@ -254,6 +268,15 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: Spacing.xl, gap: Spacing.lg },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   flex: { flex: 1 },
+  find: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    height: 54,
+    borderRadius: Radius.lg,
+    borderWidth: 1.5,
+    paddingHorizontal: Spacing.lg,
+  },
   actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   iconBtn: {
     width: 40,

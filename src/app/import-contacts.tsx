@@ -26,6 +26,7 @@ import {
   type SidebarrMatch,
   parseLinkedInCsv,
 } from '@/services/data/contacts';
+import { getMyInviteCode } from '@/services/data/find-people';
 
 /** LinkedIn's own "Download my data" page. The phone opens this in a browser window. */
 const LINKEDIN_DOWNLOAD_URL = 'https://www.linkedin.com/mypreferences/d/download-my-data';
@@ -69,8 +70,8 @@ function errorText(error: unknown): string {
 }
 
 /** The user sends this. Sidebarr does not email the list. */
-async function deliverInvite(people: ImportedContact[]): Promise<'sent' | 'copied' | 'dismissed'> {
-  const message = inviteMessage(people.map((person) => person.name));
+async function deliverInvite(people: ImportedContact[], code: string | null): Promise<'sent' | 'copied' | 'dismissed'> {
+  const message = inviteMessage(people.map((person) => person.name), code);
   const only = people.length === 1 ? people[0] : undefined;
   if (only?.email) {
     const url = `mailto:${encodeURIComponent(only.email)}?subject=${encodeURIComponent('Connect on Sidebarr')}&body=${encodeURIComponent(message)}`;
@@ -233,7 +234,7 @@ export default function ImportContacts() {
     setInviting(true);
     setStatus(null);
     try {
-      const outcome = await deliverInvite(people);
+      const outcome = await deliverInvite(people, await getMyInviteCode().catch(() => null));
       if (outcome === 'dismissed') return;
       const ids = people.map((person) => person.id!).filter(Boolean);
       await markContactsInvited(ids);
@@ -270,8 +271,8 @@ export default function ImportContacts() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityLabel="Close">
-          <Ionicons name="close" size={26} color={theme.text} />
+        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityLabel="Back">
+          <Ionicons name="chevron-back" size={26} color={theme.text} />
         </Pressable>
       </View>
 

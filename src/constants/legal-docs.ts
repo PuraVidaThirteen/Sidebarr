@@ -104,7 +104,7 @@ export const PRIVACY_DOC: LegalDocument = {
     {
       heading: '1. Information you provide',
       body: [
-        'When you create an account we collect the details you enter or that your sign-in provider shares, which may include name, email address, profile photo, headline, company, location, interests, and what you are networking for.',
+        'When you create an account we collect the details you enter or that your sign-in provider shares, which may include name, email address, profile photo, headline, company, location, interests, and what you are networking for. You can also add a phone number, which is optional.',
         'You may also provide messages, connection requests, event details, imported contacts (for example from a file you choose to upload), and calendar or event-source links you connect.',
       ],
     },
@@ -131,6 +131,7 @@ export const PRIVACY_DOC: LegalDocument = {
       heading: '5. How we share information',
       body: [
         'Your profile is visible to other members when Discoverable is on (it is on by default; you can turn it off in Privacy settings). Existing connections can still see your profile if you go private.',
+        'While Discoverable is on, members can also find you by searching your name, or by entering your full sign-in email address or your full phone number if you added one. We do not show your phone number to other members. If you send someone your personal invite code, they can see your profile and connect with you until the code expires, even if you are private.',
         'We use infrastructure providers to host the app (currently Supabase for authentication, database, and file storage). They process data only to provide those services. We also use OpenAI for the features described above, and Clearbit and Photon to look up company names and places as you type them. We do not sell your personal information.',
       ],
     },

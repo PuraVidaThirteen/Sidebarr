@@ -20,6 +20,11 @@
     "production": {
       "autoIncrement": true,
       "channel": "production"
+    },
+    "testflight": {
+      "extends": "production",
+      "channel": "testflight",
+      "environment": "production"
     }
   },
   "submit": {
