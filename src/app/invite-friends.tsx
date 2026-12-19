@@ -23,6 +23,7 @@ import { TextField } from '@/components/ui/text-field';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { inviteMessage } from '@/services/data/contacts';
+import { getMyInviteCode } from '@/services/data/find-people';
 import { inviteUrl, searchFriends, typedMethod, type Friend, type InviteMethod } from '@/services/invite/friends';
 import {
   askForContacts,
@@ -51,6 +52,14 @@ export default function InviteFriends() {
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [code, setCode] = useState<string | null>(null);
+
+  // Without a code the invite still works; it just doesn't connect you.
+  useEffect(() => {
+    getMyInviteCode()
+      .then(setCode)
+      .catch(() => {});
+  }, []);
 
   const apply = useCallback(async (next: ContactsAccess) => {
     setAccess(next);
@@ -103,7 +112,7 @@ export default function InviteFriends() {
 
   const invite = async (method: InviteMethod, name?: string) => {
     setError(null);
-    const message = inviteMessage(name ? [name] : []);
+    const message = inviteMessage(name ? [name] : [], code);
     try {
       await Linking.openURL(inviteUrl(method, message, Platform.OS));
     } catch {
@@ -243,7 +252,7 @@ export default function InviteFriends() {
             label="Share invite another way"
             icon="share-outline"
             variant="secondary"
-            onPress={() => share(inviteMessage([]))}
+            onPress={() => share(inviteMessage([], code))}
           />
         </View>
       </KeyboardAvoidingView>

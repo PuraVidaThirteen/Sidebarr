@@ -1,11 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
-import { type Href, Redirect, Tabs } from 'expo-router';
+import { type Href, Redirect, Tabs, useRouter } from 'expo-router';
+import { useEffect } from 'react';
 import { type ColorValue, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Type } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import { useTheme } from '@/hooks/use-theme';
+import { takePendingInvite } from '@/services/invite/pending';
 
 type TabIcon = { focused: keyof typeof Ionicons.glyphMap; unfocused: keyof typeof Ionicons.glyphMap };
 
@@ -38,6 +40,16 @@ export default function AppLayout() {
   const { user } = useAuth();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const ready = !!user && !user.setupRequired;
+
+  // An invite opened before signing in continues here.
+  useEffect(() => {
+    if (!ready) return;
+    takePendingInvite()
+      .then((code) => code && router.push(`/invite/${code}` as Href))
+      .catch(() => {});
+  }, [ready, router]);
 
   // Not signed in — bounce to the welcome flow.
   if (!user) return <Redirect href="/(auth)/welcome" />;

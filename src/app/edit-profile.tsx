@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -16,6 +16,7 @@ import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import { INTEREST_POOL, NETWORKING_GOALS } from '@/data/mock';
 import { useTheme } from '@/hooks/use-theme';
+import { getMyPhone, saveMyPhone } from '@/services/data/find-people';
 import {
   draftsFromExperience,
   MAX_EXPERTISE,
@@ -41,8 +42,21 @@ export default function EditProfile() {
   const [linkedin, setLinkedin] = useState(user?.linkedinUrl ?? '');
   const [roles, setRoles] = useState<ExperienceDraft[]>(() => draftsFromExperience(user?.experience ?? []));
   const [networkingFor, setNetworkingFor] = useState<string[]>(user?.networkingFor ?? []);
+  // Null until it loads, so a failed load can't overwrite a saved number.
+  const [savedPhone, setSavedPhone] = useState<string | null>(null);
+  const [phone, setPhone] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    getMyPhone()
+      .then((value) => {
+        const shown = value ? `+${value}` : '';
+        setSavedPhone(shown);
+        setPhone(shown);
+      })
+      .catch(() => {});
+  }, []);
 
   if (!user) return <Redirect href="/(auth)/welcome" />;
 
@@ -57,7 +71,7 @@ export default function EditProfile() {
       return [...prev, label];
     });
 
-  const save = () => {
+  const save = async () => {
     if (!name.trim() || saving) return;
     const experience = parseExperienceDrafts(roles);
     if (experience.error) {
@@ -71,6 +85,20 @@ export default function EditProfile() {
     }
     setFormError(null);
     setSaving(true);
+    if (savedPhone !== null && phone.trim() !== savedPhone) {
+      try {
+        await saveMyPhone(phone);
+      } catch (error) {
+        const invalid = (error as { code?: string }).code === '22023';
+        setFormError(
+          invalid
+            ? 'Enter a full phone number, with the country code if it is outside the US.'
+            : "Couldn't save your phone number. Check your connection and try again.",
+        );
+        setSaving(false);
+        return;
+      }
+    }
     updateUser({
       name: name.trim(),
       headline: headline.trim(),
@@ -104,6 +132,18 @@ export default function EditProfile() {
           <View style={styles.fields}>
             <TextField label="Name" icon="person-outline" placeholder="Your name" autoCapitalize="words" value={name} onChangeText={setName} />
             <TextField label="Headline" icon="briefcase-outline" placeholder="Founder & Product Lead" value={headline} onChangeText={setHeadline} />
+            <TextField
+              label="Phone (optional)"
+              icon="call-outline"
+              placeholder="305 555 0123"
+              keyboardType="phone-pad"
+              autoComplete="tel"
+              textContentType="telephoneNumber"
+              value={phone}
+              onChangeText={setPhone}
+              editable={savedPhone !== null}
+              hint="Never shown to anyone. People who already know your number can find you with it while your profile is discoverable."
+            />
             <CompanyField value={company} onChange={setCompany} />
             <LocationField value={location} onChange={setLocation} />
             <TextField

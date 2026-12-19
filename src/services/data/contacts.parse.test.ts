@@ -90,6 +90,11 @@ check(
   inviteMessage(['Ada Lovelace', 'Grace Hopper']) ===
     "I'm on Sidebarr and would like to connect with you there.\nDownload Sidebarr: https://apps.apple.com/app/sidebarr/id6829309201",
 );
+check(
+  'an invite code is added after the App Store link',
+  inviteMessage([], 'K7M2QXPB') ===
+    `${inviteMessage([])}\nThen open People, tap Find someone, and enter my invite code: K7M2-QXPB`,
+);
 check('an empty file is rejected', parseLinkedInCsv('Notes:\nHello\n').length === 0);
 
 if (failed) {

@@ -54,7 +54,9 @@ function RootNavigator() {
           <Stack.Screen name="(app)" />
           <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
           <Stack.Screen name="invite-friends" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-          <Stack.Screen name="import-contacts" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+          {/* Not pop-ups: these open person/[id], a card, which iOS would put behind a pop-up. */}
+          <Stack.Screen name="find-people" />
+          <Stack.Screen name="import-contacts" />
           <Stack.Screen name="quick-connect" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="edit-profile" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="settings-privacy" />
@@ -79,6 +81,7 @@ function RootNavigator() {
         </Stack.Protected>
         <Stack.Screen name="legal" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="auth-callback" />
+        <Stack.Screen name="invite/[code]" />
       </Stack>
     </ThemeProvider>
     </DesktopFrame>

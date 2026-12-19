@@ -33,8 +33,8 @@ export default function PrivacySettings() {
             <View style={styles.flex}>
               <AppText variant="callout">Discoverable profile</AppText>
               <AppText variant="footnote" tone="secondary" style={styles.desc}>
-                When on, people can find you in Discover and send you connection requests. Turn off to go private —
-                you can still reach out to others.
+                When on, people can find you in recommendations, or by your name, email, or phone number, and send you
+                connection requests. Turn off to go private — you can still reach out to others.
               </AppText>
             </View>
             <Switch

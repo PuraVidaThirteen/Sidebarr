@@ -51,12 +51,15 @@ if (url) {
 if (url && key && problems.length === 0) {
   console.log('\n3. Reachability + RLS + seed');
   const headers = { apikey: key, Authorization: `Bearer ${key}` };
-  for (const table of ['events', 'profiles']) {
+  for (const table of ['events', 'profiles', 'connections', 'event_attendees']) {
+    const membersOnly = table !== 'events';
     try {
       const res = await fetch(`${url}/rest/v1/${table}?select=*`, { headers });
       const body = await res.json().catch(() => null);
       if (res.status === 200 && Array.isArray(body)) {
-        if (body.length === 0) bad(`${table}: reachable but EMPTY — run db/seed.sql`);
+        if (membersOnly && body.length === 0) ok(`${table}: hidden when signed out`);
+        else if (membersOnly) bad(`${table}: ${body.length} rows readable WITHOUT signing in — run db/dev-policies.sql`);
+        else if (body.length === 0) bad(`${table}: reachable but EMPTY — run db/seed.sql`);
         else ok(`${table}: ${body.length} rows readable`);
       } else if (res.status === 401 || res.status === 403) {
         bad(`${table}: ${res.status} — RLS is blocking the anon role. Run db/dev-policies.sql`);

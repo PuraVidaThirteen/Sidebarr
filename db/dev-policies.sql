@@ -15,10 +15,14 @@ alter table events           enable row level security;
 alter table event_attendees  enable row level security;
 alter table interests        enable row level security;
 
-create policy "dev anon read profiles"        on profiles        for select to anon using (true);
-create policy "dev anon read connections"     on connections     for select to anon using (true);
+-- Never grant anon read on profiles, connections or event_attendees: it shows who
+-- members are, who they know and where they will be to anyone with the app's public
+-- key. Removed 2026-12-19.
+drop policy if exists "dev anon read profiles" on profiles;
+drop policy if exists "dev anon read connections" on connections;
+drop policy if exists "dev anon read event_attendees" on event_attendees;
+
 create policy "dev anon read events"          on events          for select to anon using (true);
-create policy "dev anon read event_attendees" on event_attendees for select to anon using (true);
 create policy "dev anon read interests"       on interests       for select to anon using (true);
 
 -- Note: writes (Connect / RSVP) stay client-side for now and are not granted to
