@@ -3,7 +3,7 @@
  * How many people have registered for Sidebarr. Read-only.
  *
  *   npm run users
- *   npm run users -- --emails    also list who registered, newest first
+ *   npm run users -- --emails    also list names and emails, newest first
  *
  * Counts Supabase Auth accounts, not `profiles` rows, because profiles also
  * holds the seeded demo people. Needs the Supabase CLI, logged in
@@ -51,13 +51,28 @@ async function allUsers(url, key) {
   }
 }
 
+/** Names from `profiles`, by account id. Apple sign-ins can hide the real email, so the name is the only clue. */
+async function profileNames(url, key) {
+  const names = new Map();
+  for (;;) {
+    const res = await fetch(`${url}/rest/v1/profiles?select=id,name&order=id&limit=1000&offset=${names.size}`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+    });
+    if (!res.ok) throw new Error(`Supabase returned ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    const batch = await res.json();
+    if (batch.length === 0) return names;
+    for (const { id, name } of batch) names.set(id, name?.trim());
+  }
+}
+
 try {
   const args = process.argv.slice(2);
   const unknown = args.find((arg) => arg !== '--emails');
   if (unknown) throw new Error(`Unknown option ${unknown}. The only option is --emails`);
 
   const url = supabaseUrl();
-  const users = await allUsers(url, serviceKey(new URL(url).hostname.split('.')[0]));
+  const key = serviceKey(new URL(url).hostname.split('.')[0]);
+  const users = await allUsers(url, key);
   const guests = users.filter((user) => user.is_anonymous);
   const accounts = users.filter((user) => !user.is_anonymous);
   const registered = accounts.filter((user) => user.email_confirmed_at || user.phone_confirmed_at);
@@ -71,10 +86,13 @@ try {
   console.log(`  Guest sessions: ${guests.length}`);
 
   if (args.includes('--emails')) {
+    const names = await profileNames(url, key);
+    const nameOf = (user) => names.get(user.id) || '(no name)';
+    const width = Math.max(0, ...registered.map((user) => nameOf(user).length));
     console.log('\nRegistered people, newest first:');
     registered.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
     for (const user of registered) {
-      console.log(`  ${user.created_at.slice(0, 10)}  ${user.email || '(no email)'}`);
+      console.log(`  ${user.created_at.slice(0, 10)}  ${nameOf(user).padEnd(width)}  ${user.email || '(no email)'}`);
     }
   }
 } catch (error) {
