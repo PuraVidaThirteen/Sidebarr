@@ -249,7 +249,11 @@ export async function setGoing(eventId: string, going: boolean): Promise<void> {
   if (going) {
     const { error } = await supabase
       .from('event_attendees')
-      .upsert({ event_id: eventId, profile_id: me, status: 'going' }, { onConflict: 'event_id,profile_id' });
+      // Members may add and remove their own row but not update it, so leave an existing one alone.
+      .upsert(
+        { event_id: eventId, profile_id: me, status: 'going' },
+        { onConflict: 'event_id,profile_id', ignoreDuplicates: true },
+      );
     if (error) throw new Error(eventError(error));
     return;
   }
