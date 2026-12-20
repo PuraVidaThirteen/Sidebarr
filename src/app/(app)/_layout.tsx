@@ -4,7 +4,6 @@ import { useEffect } from 'react';
 import { type ColorValue, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Type } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import { useTheme } from '@/hooks/use-theme';
 import { takePendingInvite } from '@/services/invite/pending';
@@ -65,12 +64,15 @@ export default function AppLayout() {
         headerShown: false,
         tabBarActiveTintColor: theme.tabActive,
         tabBarInactiveTintColor: theme.tabInactive,
-        tabBarLabelStyle: { fontSize: Type.caption.fontSize, fontWeight: '600' },
+        // Sized so "Conversations" fits small phones; the margin cancels the tab's own padding.
+        tabBarLabelStyle: { fontSize: 10, fontWeight: '600', marginHorizontal: -5 },
+        tabBarItemStyle: { paddingHorizontal: 0 },
         tabBarStyle: {
           backgroundColor: theme.surface,
           borderTopColor: theme.border,
           borderTopWidth: StyleSheet.hairlineWidth,
-          height: Platform.select({ ios: 88, default: 64 }),
+          // Android's navigation bar varies: a thin line, or three buttons.
+          height: Platform.select({ ios: 88, default: 64 + insets.bottom }),
           paddingTop: 6,
         },
         sceneStyle: { backgroundColor: theme.background },

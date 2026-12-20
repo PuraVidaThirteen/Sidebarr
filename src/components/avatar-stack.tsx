@@ -43,7 +43,7 @@ export function AvatarStack({
           style={[
             styles.more,
             {
-              width: size,
+              minWidth: size,
               height: size,
               borderRadius: size / 2,
               marginLeft: -overlap,
@@ -51,7 +51,7 @@ export function AvatarStack({
               borderColor: theme.surface,
             },
           ]}>
-          <AppText variant="caption" tone="secondary">
+          <AppText variant="caption" tone="secondary" numberOfLines={1}>
             +{extra}
           </AppText>
         </View>
@@ -62,5 +62,5 @@ export function AvatarStack({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
-  more: { alignItems: 'center', justifyContent: 'center', borderWidth: 2 },
+  more: { alignItems: 'center', justifyContent: 'center', borderWidth: 2, paddingHorizontal: 3 },
 });

@@ -3,7 +3,6 @@ import { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   StyleSheet,
   TextInput,
@@ -66,7 +65,7 @@ export function ConnectIntroModal({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} onShow={draftFresh}>
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.fill} behavior="padding">
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Dismiss" />
         <View style={[styles.sheet, { backgroundColor: theme.surfaceElevated, paddingBottom: insets.bottom + Spacing.lg }]}>
           <View style={[styles.grabber, { backgroundColor: theme.border }]} />
