@@ -42,9 +42,6 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "permissions": [
-        "android.permission.RECORD_AUDIO"
-      ],
       "blockedPermissions": [
         "android.permission.WRITE_CONTACTS"
       ]
@@ -59,13 +56,15 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Sidebarr uses your photos so you can set a profile picture."
+          "photosPermission": "Sidebarr uses your photos so you can set a profile picture.",
+          "microphonePermission": false
         }
       ],
       [
         "expo-camera",
         {
           "cameraPermission": "Sidebarr uses your camera to scan another member's code and to take a profile picture.",
+          "microphonePermission": false,
           "recordAudioAndroid": false
         }
       ],
