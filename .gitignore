@@ -34,7 +34,7 @@ yarn-error.*
 .env
 .env*.local
 !.env.example
-.support-login.local
+.support-login*.local
 
 # typescript
 *.tsbuildinfo
