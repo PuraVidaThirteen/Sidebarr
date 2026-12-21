@@ -59,13 +59,16 @@ Sign in with Google, GitHub, LinkedIn, or email.
 Sidebarr is made by Pura Vida Software.
 ```
 
-**Graphics.** Google requires:
-- App icon: 512 × 512 PNG
-- Feature graphic: 1024 × 500 PNG or JPG
-- Phone screenshots: at least 2, at most 8. Each side 320–3840 px, and the long side no more than twice the short side.
+**Graphics.** Ready in this folder. To remake them, run `python3 store/google-play/compose-play.py`.
 
-The App Store screenshots are too tall for that last rule, so they need to be
-remade for Play.
+| Play Console field | File | Size |
+|---|---|---|
+| App icon | `icon-512.png` | 512 × 512 |
+| Feature graphic | `feature-graphic.png` | 1024 × 500 |
+| Phone screenshots | `phone/1-welcome.png` … `phone/6-relations.png`, in that order | 1080 × 1920 |
+
+The screenshots are real Android screens with demo people. `raw/` holds the
+untouched captures.
 
 **Store settings**
 
