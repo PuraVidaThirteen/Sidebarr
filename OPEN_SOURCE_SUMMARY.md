@@ -103,7 +103,9 @@ These need you; they can't be done from code.
 
 1. **Legal review.** Read the privacy policy's data practices and sub-processors
    (OpenAI and others) yourself before going public. I didn't edit them.
-2. **CLA Assistant.** Set it up; `CONTRIBUTING.md` and the README already mention it.
+2. **CLA Assistant.** The agreement is in `CLA.md` and in a public gist:
+   https://gist.github.com/TimMyersSystmx/e2156bab14c4f72acdae6d9f72f4745f
+   Connect it to `PuraVidaThirteen/Sidebarr` at cla-assistant.io.
 3. **Repo name.** `.github/ISSUE_TEMPLATE/config.yml` assumes the public repo is
    `PuraVidaThirteen/Sidebarr`. Change it if it isn't.
 4. **Cleanup once you've reviewed:**

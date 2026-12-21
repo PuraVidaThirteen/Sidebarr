@@ -101,8 +101,12 @@ commit that change.
 
 ## Contributor License Agreement
 
-Before your first PR is merged, you'll be asked to sign the CLA through CLA
-Assistant. A bot comments on the PR with a link; it takes a minute.
+Before your first PR is merged, you'll be asked to sign the [CLA](CLA.md) through
+CLA Assistant. A bot comments on the PR with a link; it takes a minute. You sign
+once, and it covers all your future PRs.
+
+The CLA lets PuraVidaSoftware, LLC ship your code in the App Store and Google Play,
+which the AGPL alone doesn't allow. You keep the copyright to your work.
 
 ## Conduct and security
 

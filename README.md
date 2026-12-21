@@ -57,4 +57,4 @@ must offer them its source code under the same license.
 
 Bug reports and pull requests are welcome; start with
 [CONTRIBUTING.md](CONTRIBUTING.md). Before your first PR is merged, you'll be
-asked to sign a Contributor License Agreement through CLA Assistant.
+asked to sign the [Contributor License Agreement](CLA.md) through CLA Assistant.
