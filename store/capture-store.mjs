@@ -1,8 +1,9 @@
 import puppeteer from 'puppeteer-core';
 import { mkdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const OUT = '/Users/timothymyers/conductor/workspaces/network/dubai/store/app-store/raw';
+const OUT = fileURLToPath(new URL('./app-store/raw', import.meta.url));
 const ORIGIN = 'http://localhost:8081';
 
 const session = {

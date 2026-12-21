@@ -18,9 +18,6 @@ const EMAIL = 'applesupport@puravidasoftware.tech';
 const DISPLAY_NAME = 'Apple Support';
 const PROJECT_REF = 'tacegidsvguxbplwtxvj';
 const LOCAL_FILE = new URL('../.support-login.local', import.meta.url);
-const ASC_KEY_ID = 'XT2YW87958';
-const ASC_ISSUER = '6d0b4bf7-1e97-41d5-8f78-c5f5c41e9876';
-const ASC_KEY_PATH = '/Users/Timothymyers/Downloads/AuthKey_XT2YW87958.p8';
 const ASC_APP_ID = '6829309201';
 
 function loadEnv() {
@@ -157,14 +154,22 @@ function derToRaw(der) {
   return raw;
 }
 
+/** App Store Connect API key, from the environment or .env: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH (the .p8 file). */
+function ascKey() {
+  const env = { ...loadEnv(), ...process.env };
+  const { ASC_KEY_ID: id, ASC_ISSUER_ID: issuer, ASC_KEY_PATH: path } = env;
+  return id && issuer && path && existsSync(path) ? { id, issuer, path } : null;
+}
+
 function ascToken() {
+  const key = ascKey();
   const now = Math.floor(Date.now() / 1000);
-  const header = b64url(JSON.stringify({ alg: 'ES256', kid: ASC_KEY_ID, typ: 'JWT' }));
-  const payload = b64url(JSON.stringify({ iss: ASC_ISSUER, iat: now, exp: now + 900, aud: 'appstoreconnect-v1' }));
+  const header = b64url(JSON.stringify({ alg: 'ES256', kid: key.id, typ: 'JWT' }));
+  const payload = b64url(JSON.stringify({ iss: key.issuer, iat: now, exp: now + 900, aud: 'appstoreconnect-v1' }));
   const data = `${header}.${payload}`;
   const sign = createSign('SHA256');
   sign.update(data);
-  const raw = derToRaw(sign.sign({ key: readFileSync(ASC_KEY_PATH), dsaEncoding: 'der' }));
+  const raw = derToRaw(sign.sign({ key: readFileSync(key.path), dsaEncoding: 'der' }));
   return `${data}.${b64url(raw)}`;
 }
 
@@ -198,8 +203,8 @@ Also available on this account: report or block a person, a post, or a message. 
 }
 
 async function publishReviewNotes(pass) {
-  if (!existsSync(ASC_KEY_PATH)) {
-    console.log('App Store key not found; review notes were not updated');
+  if (!ascKey()) {
+    console.log('App Store key not set (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH); review notes were not updated');
     return;
   }
   const versions = await asc(`/v1/apps/${ASC_APP_ID}/appStoreVersions?filter[platform]=IOS&limit=10`);

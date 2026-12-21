@@ -1,6 +1,6 @@
 /**
  * App Store Connect helper for Sidebarr (6829309201).
- * Reads the local API key, never prints it.
+ * Reads the local API key (see ASC_* below), never prints it.
  *
  *   node asc.mjs inspect
  *   node asc.mjs update
@@ -8,12 +8,16 @@
 import { createSign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const KEY_ID = 'XT2YW87958';
-const ISSUER = '6d0b4bf7-1e97-41d5-8f78-c5f5c41e9876';
-const KEY_PATH = '/Users/Timothymyers/Downloads/AuthKey_XT2YW87958.p8';
+// App Store Connect API key, from the environment: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH (the .p8 file).
+const { ASC_KEY_ID: KEY_ID, ASC_ISSUER_ID: ISSUER, ASC_KEY_PATH: KEY_PATH } = process.env;
+if (!KEY_ID || !ISSUER || !KEY_PATH) {
+  console.error('Set ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_PATH to your App Store Connect API key');
+  process.exit(1);
+}
 const APP_ID = '6829309201';
-const ROOT = '/Users/timothymyers/conductor/workspaces/network/dubai/store/app-store';
+const ROOT = fileURLToPath(new URL('./app-store', import.meta.url));
 
 const DESCRIPTION = `Sidebarr is where the people, events, and conversations that grow your career live in one place.
 
