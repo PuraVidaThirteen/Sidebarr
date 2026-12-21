@@ -4,20 +4,25 @@
  *
  *   node scripts/support-login.mjs create
  *   node scripts/support-login.mjs remove
+ *   node scripts/support-login.mjs create --google    Google Play review login
+ *   node scripts/support-login.mjs remove --google
  *
- * Creates applesupport@puravidasoftware.tech with a password, marks the
- * profile finished, and writes the password to .support-login.local (gitignored).
+ * Creates applesupport@puravidasoftware.tech (or googlesupport@ with --google)
+ * with a password, marks the profile finished, and writes the password to
+ * .support-login.local (.support-login.google.local for Google; both gitignored).
  * Remove deletes that auth user and profile. The password is never committed.
+ * The Google password is not printed: copy it from the file.
  */
 import { execFileSync } from 'node:child_process';
 import { createSign } from 'node:crypto';
 import { randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync, unlinkSync, existsSync } from 'node:fs';
 
-const EMAIL = 'applesupport@puravidasoftware.tech';
-const DISPLAY_NAME = 'Apple Support';
+const GOOGLE = process.argv.slice(3).includes('--google');
+const EMAIL = GOOGLE ? 'googlesupport@puravidasoftware.tech' : 'applesupport@puravidasoftware.tech';
+const DISPLAY_NAME = GOOGLE ? 'Google Play Review' : 'Apple Support';
 const PROJECT_REF = 'tacegidsvguxbplwtxvj';
-const LOCAL_FILE = new URL('../.support-login.local', import.meta.url);
+const LOCAL_FILE = new URL(GOOGLE ? '../.support-login.google.local' : '../.support-login.local', import.meta.url);
 const ASC_APP_ID = '6829309201';
 
 function loadEnv() {
@@ -288,10 +293,10 @@ async function create() {
     { mode: 0o600 },
   );
   console.log(`email: ${EMAIL}`);
-  console.log(`password: ${pass}`);
+  if (!GOOGLE) console.log(`password: ${pass}`);
   console.log(`user id: ${user.id}`);
-  console.log('saved .support-login.local');
-  await publishReviewNotes(pass);
+  console.log(`saved ${LOCAL_FILE.pathname.split('/').pop()}`);
+  if (!GOOGLE) await publishReviewNotes(pass);
 }
 
 async function remove() {
@@ -315,7 +320,9 @@ async function remove() {
 }
 
 const command = process.argv[2];
+const extra = process.argv.slice(3).filter((arg) => arg !== '--google');
 try {
+  if (extra.length) throw new Error(`Unknown option ${extra[0]}. The only option is --google`);
   if (command === 'create') await create();
   else if (command === 'remove') await remove();
   else throw new Error('Use create or remove');
