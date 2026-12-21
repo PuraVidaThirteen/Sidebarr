@@ -50,8 +50,8 @@ ingestion and the rest are described in
 
 ## License
 
-[AGPL-3.0](LICENSE). If you run a modified version as a service, you have to
-publish your changes under the same license.
+[AGPL-3.0](LICENSE). If you run a modified version for users over a network, you
+must offer them its source code under the same license.
 
 ## Contributing
 
