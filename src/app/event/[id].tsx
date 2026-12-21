@@ -53,6 +53,8 @@ export default function EventDetail() {
   const [event, setEvent] = useState<NetworkEvent | null>(null);
   const [loading, setLoading] = useState(true);
   const [rsvped, setRsvped] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -93,6 +95,33 @@ export default function EventDetail() {
   const past = isEventPast(event.startsAt);
   const assembly = event.source === 'network';
   const hasCover = Boolean(event.cover);
+
+  const toggleGoing = async () => {
+    if (saving) return;
+    const next = !rsvped;
+    setSaving(true);
+    setSaveFailed(false);
+    setRsvped(next);
+    try {
+      await setGoing(event.id, next);
+    } catch {
+      setRsvped(!next);
+      setSaveFailed(true);
+      setSaving(false);
+      return;
+    }
+    // Reload for the real count: Luma's own guest count already includes people who registered there.
+    const fresh = await getEventById(event.id).catch(() => null);
+    if (fresh) setEvent(fresh);
+    setSaving(false);
+  };
+
+  const registerOn = sourceName ?? 'the event page';
+  const footerNote = saveFailed
+    ? "Couldn't save that. Check your connection and try again."
+    : rsvped
+      ? `Sidebarr members can see you're going. Your ${sourceName ? `${sourceName} ` : ''}registration is separate.`
+      : `Register on ${registerOn}, then tap I'm going so Sidebarr members can see you'll be there.`;
 
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
@@ -165,7 +194,7 @@ export default function EventDetail() {
                   </AppText>
                 ) : countFromSource ? (
                   <AppText variant="footnote" tone="secondary">
-                    On {sourceName} · RSVP to show up for your connections
+                    On {sourceName} · Tap I&apos;m going to show up for your connections
                   </AppText>
                 ) : null}
               </View>
@@ -194,48 +223,55 @@ export default function EventDetail() {
           styles.footer,
           { backgroundColor: theme.surface, borderTopColor: theme.border, paddingBottom: insets.bottom + Spacing.md },
         ]}>
-        <View style={styles.flex}>
-          <AppText variant="caption" tone="tertiary">
-            {event.price}
-          </AppText>
-          <AppText variant="headline">
-            {past ? 'This event has ended' : event.url ? 'Register on the event page' : rsvped ? "You're going" : 'Reserve your spot'}
-          </AppText>
-        </View>
-        <View style={styles.rsvpBtn}>
-          {past ? (
-            <Button label="Ended" variant="secondary" disabled />
-          ) : event.url ? (
-            <Button
-              label="View event"
-              icon="open-outline"
-              onPress={() => Linking.openURL(event.url!).catch(() => {})}
-            />
-          ) : (
-            <Button
-              label={rsvped ? 'Going' : 'RSVP'}
-              icon={rsvped ? 'checkmark' : 'add'}
-              variant={rsvped ? 'secondary' : 'primary'}
-              onPress={() => {
-                const next = !rsvped;
-                setRsvped(next);
-                setGoing(event.id, next)
-                  .then(() => {
-                    setEvent((current) =>
-                      current
-                        ? {
-                            ...current,
-                            attending: next,
-                            attendeeCount: Math.max(0, current.attendeeCount + (next ? 1 : -1)),
-                          }
-                        : current,
-                    );
-                  })
-                  .catch(() => setRsvped(!next));
-              }}
-            />
-          )}
-        </View>
+        {event.url && !past ? (
+          <View style={styles.external}>
+            <AppText variant="footnote" tone={saveFailed ? 'accent' : 'secondary'}>
+              {footerNote}
+            </AppText>
+            <View style={styles.actions}>
+              <View style={styles.flex}>
+                <Button
+                  label="View event"
+                  icon="open-outline"
+                  variant="secondary"
+                  onPress={() => Linking.openURL(event.url!).catch(() => {})}
+                />
+              </View>
+              <View style={styles.flex}>
+                <Button
+                  label={rsvped ? 'Going' : "I'm going"}
+                  icon={rsvped ? 'checkmark' : 'add'}
+                  variant={rsvped ? 'secondary' : 'primary'}
+                  accessibilityHint={rsvped ? 'Removes you from the list of people going' : undefined}
+                  onPress={toggleGoing}
+                />
+              </View>
+            </View>
+          </View>
+        ) : (
+          <>
+            <View style={styles.flex}>
+              <AppText variant="caption" tone={saveFailed ? 'accent' : 'tertiary'}>
+                {saveFailed ? "Couldn't save that. Try again." : event.price}
+              </AppText>
+              <AppText variant="headline">
+                {past ? 'This event has ended' : rsvped ? "You're going" : 'Reserve your spot'}
+              </AppText>
+            </View>
+            <View style={styles.rsvpBtn}>
+              {past ? (
+                <Button label="Ended" variant="secondary" disabled />
+              ) : (
+                <Button
+                  label={rsvped ? 'Going' : 'RSVP'}
+                  icon={rsvped ? 'checkmark' : 'add'}
+                  variant={rsvped ? 'secondary' : 'primary'}
+                  onPress={toggleGoing}
+                />
+              )}
+            </View>
+          </>
+        )}
       </View>
     </View>
   );
@@ -280,4 +316,6 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   rsvpBtn: { width: 150 },
+  external: { flex: 1, gap: Spacing.md, width: '100%', maxWidth: MaxContentWidth },
+  actions: { flexDirection: 'row', gap: Spacing.md },
 });
