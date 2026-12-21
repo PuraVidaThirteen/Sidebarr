@@ -67,14 +67,22 @@ export function dedupeContacts(contacts: ImportedContact[]): ImportedContact[] {
   return [...byIdentity.values()];
 }
 
-/** Public App Store listing. Shared invites point here so people can download Sidebarr. */
+/** Public store listings. Shared invites point here so people can download Sidebarr. */
 export const SIDEBARR_APP_STORE_URL = 'https://apps.apple.com/app/sidebarr/id6829309201';
+export const SIDEBARR_PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.puravidasoftware.sidebarr';
 
-/** With a code, whoever gets this can connect with the sender right after joining. */
-export function inviteMessage(names: string[], code?: string | null): string {
+/**
+ * With a code, whoever gets this can connect with the sender right after joining.
+ * `withPlayStore` adds the Google Play link. Only Android sends it until the
+ * Play listing is public; then pass true everywhere.
+ */
+export function inviteMessage(names: string[], code?: string | null, withPlayStore = false): string {
   const first = names.length === 1 ? names[0]?.trim().split(/\s+/)[0] : '';
   const hello = first ? `Hi ${first} — ` : '';
-  const message = `${hello}I'm on Sidebarr and would like to connect with you there.\nDownload Sidebarr: ${SIDEBARR_APP_STORE_URL}`;
+  const download = withPlayStore
+    ? `Download Sidebarr:\niPhone: ${SIDEBARR_APP_STORE_URL}\nAndroid: ${SIDEBARR_PLAY_STORE_URL}`
+    : `Download Sidebarr: ${SIDEBARR_APP_STORE_URL}`;
+  const message = `${hello}I'm on Sidebarr and would like to connect with you there.\n${download}`;
   if (!code) return message;
   return `${message}\nThen open People, tap Find someone, and enter my invite code: ${showInviteCode(code)}`;
 }

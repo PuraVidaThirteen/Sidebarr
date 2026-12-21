@@ -13,8 +13,12 @@ function accessFrom(permission: Permission): ContactsAccess {
   return permission.canAskAgain ? 'ask' : 'denied';
 }
 
+/**
+ * Off on Android: reading contacts there needs full access, which Google Play
+ * restricts, so app.json blocks the permission. People type a number or share.
+ */
 export async function contactsAccess(): Promise<ContactsAccess> {
-  if (Platform.OS === 'web') return 'unavailable';
+  if (Platform.OS === 'web' || Platform.OS === 'android') return 'unavailable';
   return accessFrom(await getPermissionsAsync());
 }
 
