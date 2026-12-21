@@ -1,4 +1,4 @@
-# Network — database
+# Sidebarr — database
 
 `schema.sql` is the portable data model: **PostgreSQL + pgvector**, runnable on
 Supabase, Google Cloud SQL, or AWS RDS/Aurora without changes.

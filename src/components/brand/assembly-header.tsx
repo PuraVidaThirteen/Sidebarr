@@ -9,7 +9,7 @@ import { useTheme } from '@/hooks/use-theme';
 type AssemblyHeaderVariant = 'hero' | 'compact' | 'cover';
 
 /**
- * Branded lockup for Assembly gatherings: Network mark + wordmark.
+ * Branded lockup for Assembly gatherings: Sidebarr mark + wordmark.
  * `cover` fills an event hero; `compact` sits in a nav bar; `hero` is the compose card.
  */
 export function AssemblyHeader({

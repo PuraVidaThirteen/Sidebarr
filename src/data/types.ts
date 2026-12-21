@@ -157,7 +157,7 @@ export type RelevanceScore = {
 
 /**
  * A gathering assembled from a natural-language ask: who, when, where, and
- * a shortlist of people. Private by default — it lives as a Network event
+ * a shortlist of people. Private by default — it lives as a Sidebarr event
  * plus a group thread, not a public listing.
  */
 export type GatheringIntent = {

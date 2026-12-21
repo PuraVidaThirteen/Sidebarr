@@ -1,4 +1,4 @@
-# Network — Edge Functions
+# Sidebarr — Edge Functions
 
 ## `match-agent` — AI matching (OpenAI)
 

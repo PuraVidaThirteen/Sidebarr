@@ -1,4 +1,4 @@
--- Network — data model
+-- Sidebarr — data model
 --
 -- Cloud-agnostic PostgreSQL + pgvector. Runs as-is on Supabase, Google Cloud
 -- SQL, or AWS RDS/Aurora (Postgres). The social graph is modeled *relationally*

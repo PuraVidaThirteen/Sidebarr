@@ -1,4 +1,4 @@
-// Network — gathering composer (Supabase Edge Function, Deno)
+// Sidebarr — gathering composer (Supabase Edge Function, Deno)
 //
 // Turns a natural-language ask into a structured gathering intent. The app
 // falls back to a local heuristic if this isn't deployed. OpenAI key is a

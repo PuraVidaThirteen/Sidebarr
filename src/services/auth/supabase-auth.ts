@@ -101,7 +101,7 @@ export async function fetchProfile(userId: string, authUser?: SupabaseUser | nul
   return user;
 }
 
-/** The current signed-in Network user from the persisted Supabase session. */
+/** The current signed-in Sidebarr user from the persisted Supabase session. */
 export async function currentUser(): Promise<User | null> {
   if (!supabase) return null;
   const { data } = await supabase.auth.getSession();
