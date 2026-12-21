@@ -1,17 +1,20 @@
-# Network — Agent Handoff
+# Sidebarr — Architecture
 
-A concise, accurate briefing for an AI agent picking up work on this codebase.
+A map of the codebase. Read this before your first PR.
+
+It's a concise, accurate briefing for anyone picking up work on this codebase.
 Read this first, then open the files it points to.
 
 ## What this is
 
-**Network** is a React Native (Expo) mobile app for professional networking. Core
+**Sidebarr** is a React Native (Expo) mobile app for professional networking. Core
 loops: a **Discover** feed of AI-matched people, **Events** (ingested from Luma /
 Eventbrite), 1:1 **Connections**, **Messaging**, and a **Profile**. Five sign-in
 methods: Google, LinkedIn, GitHub, Apple, Email.
 
-The app name is **Sidebarr**. Bundle id stays `com.PuraVidaSoftware.Gather`
-so it matches the App Store app already set up on that id. The Android package
+Some identifiers still carry an earlier name and stay as they are, because
+changing them would break the live app. The iOS bundle id is
+`com.PuraVidaSoftware.Gather`, so it matches the App Store app already set up on that id. The Android package
 is `com.puravidasoftware.sidebarr` (renamed before the first Play upload). Scheme: `gather://`.
 
 ## Stack
@@ -110,7 +113,7 @@ supabase/functions/         # Edge Functions (Deno): match-agent, ingest-events
 ## Security constraints (hard rules)
 
 - Secrets (OpenAI key, Supabase `service_role`, DB password, OAuth client *secrets*)
-  never go in the app, `.env`, or chat. They live server-side / as Supabase secrets.
+  never go in the app, `.env`, issues or pull requests. They live server-side / as Supabase secrets.
 - Public values are fine in `.env`: `EXPO_PUBLIC_SUPABASE_URL`, the anon/publishable key,
   OAuth client **IDs**.
 - Do not scrape LinkedIn (ToS); contact import is via user-exported CSV.
