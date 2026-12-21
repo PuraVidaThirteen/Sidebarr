@@ -1,4 +1,4 @@
--- Network — data model
+-- Sidebarr — data model
 --
 -- Cloud-agnostic PostgreSQL + pgvector. Runs as-is on Supabase, Google Cloud
 -- SQL, or AWS RDS/Aurora (Postgres). The social graph is modeled *relationally*
@@ -99,7 +99,7 @@ returns integer language sql stable as $$
 $$;
 
 -- ---------------------------------------------------------------------------
--- Events (sourced from Luma / Eventbrite / Network itself)
+-- Events (sourced from Luma / Eventbrite / Sidebarr itself)
 -- ---------------------------------------------------------------------------
 create type event_source as enum ('luma', 'eventbrite', 'network');
 create type event_format as enum ('In person', 'Virtual', 'Hybrid');

@@ -1,4 +1,4 @@
--- Network — seed data (mirrors src/data/mock.ts)
+-- Sidebarr — seed data (mirrors src/data/mock.ts)
 --
 -- Loads the demo people, events, attendees, and connections as real rows so the
 -- app has content to read while login is still mocked. Idempotent: safe to

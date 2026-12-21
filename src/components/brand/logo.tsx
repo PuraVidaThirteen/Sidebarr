@@ -6,7 +6,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { AppText } from '../ui/text';
 
 /**
- * The Network mark: three nodes joined by links, evoking people connecting.
+ * The Sidebarr mark: three nodes joined by links, evoking people connecting.
  * Drawn with plain views so it needs no SVG dependency.
  * The App Store icon is rasterized from this same layout.
  */
@@ -36,7 +36,7 @@ export function Wordmark({ size = 44, showMark = true }: { size?: number; showMa
     <View style={styles.wordmark}>
       {showMark ? <LogoMark size={size} /> : null}
       <AppText variant="title2" rounded>
-        Network
+        Sidebarr
       </AppText>
     </View>
   );

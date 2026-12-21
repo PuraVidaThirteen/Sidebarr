@@ -1,4 +1,4 @@
--- Network — direct messaging (1:1)
+-- Sidebarr — direct messaging (1:1)
 -- Run after schema.sql + auth-setup.sql. A conversation is simply the set of
 -- messages between two profiles.
 

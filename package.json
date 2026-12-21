@@ -1,7 +1,8 @@
 {
-  "name": "gather",
+  "name": "sidebarr",
   "main": "expo-router/entry",
   "version": "1.0.0",
+  "license": "AGPL-3.0-only",
   "dependencies": {
     "@expo/ui": "~57.0.11",
     "@expo/vector-icons": "^15.0.2",
@@ -59,6 +60,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "test:gathering": "npx tsx src/services/matching/gathering.parse.test.ts",
+    "submit:ios": "node --env-file-if-exists=.env scripts/eas-submit.mjs",
     "ota:preview": "npx eas-cli update --channel preview --environment production",
     "ota:testflight": "npx eas-cli update --channel testflight --environment production",
     "ota:promote": "npx eas-cli update:republish --channel testflight --destination-channel production",

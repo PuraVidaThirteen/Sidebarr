@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-ROOT = Path("/Users/timothymyers/conductor/workspaces/network/dubai/store/app-store")
+ROOT = Path(__file__).resolve().parent / "app-store"
 RAW = ROOT / "raw"
 OUT = ROOT
 FONT = "/System/Library/Fonts/Avenir Next.ttc"

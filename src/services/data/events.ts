@@ -177,7 +177,7 @@ export type CreateEventInput = {
   url?: string;
 };
 
-/** Native Network event. Mock-fallback when Supabase is not configured. */
+/** Native Sidebarr event. Mock-fallback when Supabase is not configured. */
 export async function createEvent(input: CreateEventInput, authorName?: string): Promise<NetworkEvent> {
   const tags = [...new Set(['Sidebarr', ...inferFocusTags({ title: input.title, host: input.host, tags: [] })])];
   const event: NetworkEvent = {

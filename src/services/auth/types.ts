@@ -1,6 +1,6 @@
 import type { AuthProviderId, User } from '@/data/types';
 
-/** Normalized identity returned by a provider before we build a Network User. */
+/** Normalized identity returned by a provider before we build a Sidebarr User. */
 export type ProviderProfile = {
   provider: AuthProviderId;
   name?: string;
@@ -18,12 +18,12 @@ export class AuthCancelled extends Error {
   }
 }
 
-/** Build a first-class Network User from a freshly signed-in provider profile. */
+/** Build a first-class Sidebarr User from a freshly signed-in provider profile. */
 export function userFromProfile(profile: ProviderProfile): User {
   return {
     id: profile.subjectId ?? profile.email ?? `user_${profile.provider}`,
     name: profile.name?.trim() || 'New member',
-    headline: 'New to Network',
+    headline: 'New to Sidebarr',
     email: profile.email ?? '',
     avatar: profile.avatar ?? null,
     provider: profile.provider,

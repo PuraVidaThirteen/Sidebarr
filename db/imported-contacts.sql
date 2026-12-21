@@ -1,8 +1,8 @@
--- Network — imported contacts (e.g. a LinkedIn connections export)
+-- Sidebarr — imported contacts (e.g. a LinkedIn connections export)
 --
 -- A user's PRIVATE address book of people they already know but who may not be
--- on Network. Owner-scoped via RLS and intentionally NOT surfaced in Discover
--- (these are not Network profiles — we don't create public profiles for people
+-- on Sidebarr. Owner-scoped via RLS and intentionally NOT surfaced in Discover
+-- (these are not Sidebarr profiles — we don't create public profiles for people
 -- who never signed up). Run this after schema.sql + auth-setup.sql.
 
 create table if not exists imported_contacts (

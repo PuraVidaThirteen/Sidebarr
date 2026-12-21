@@ -1,4 +1,4 @@
-// Network — event ingestion (Supabase Edge Function, Deno)
+// Sidebarr — event ingestion (Supabase Edge Function, Deno)
 //
 // Layered sources:
 //   1. Official Luma / Eventbrite  — events you own (calendar key / org token)

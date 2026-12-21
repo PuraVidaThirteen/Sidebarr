@@ -1,4 +1,4 @@
--- Network — user-defined feed algorithms ("define your algorithm")
+-- Sidebarr — user-defined feed algorithms ("define your algorithm")
 -- Run after schema.sql + auth-setup.sql. Idempotent / safe to re-run.
 --
 -- An algorithm is a small declarative recipe, not code: a set of hard `filters`

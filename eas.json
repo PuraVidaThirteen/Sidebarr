@@ -30,10 +30,8 @@
   "submit": {
     "production": {
       "ios": {
-        "ascAppId": "6829309201",
-        "ascApiKeyPath": "/Users/Timothymyers/Downloads/AuthKey_XT2YW87958.p8",
-        "ascApiKeyId": "XT2YW87958",
-        "ascApiKeyIssuerId": "6d0b4bf7-1e97-41d5-8f78-c5f5c41e9876"
+        "_comment": "The API key comes from EXPO_ASC_* in .env: run npm run submit:ios. Forks: set your own app and key, see https://docs.expo.dev/submit/ios/",
+        "ascAppId": "6829309201"
       }
     }
   }

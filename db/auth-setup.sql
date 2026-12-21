@@ -1,4 +1,4 @@
--- Network — auth wiring for Supabase
+-- Sidebarr — auth wiring for Supabase
 --
 -- Run this AFTER schema.sql + dev-policies.sql, once Email auth is enabled.
 -- It (1) auto-creates a profile row for every new authenticated user, and

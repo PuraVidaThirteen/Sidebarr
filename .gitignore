@@ -34,7 +34,7 @@ yarn-error.*
 .env
 .env*.local
 !.env.example
-.support-login.local
+.support-login*.local
 
 # typescript
 *.tsbuildinfo
@@ -44,3 +44,11 @@ example
 # generated native folders
 /ios
 /android
+
+# Supabase CLI local state
+supabase/.temp/
+supabase/.branches/
+
+# Open-source prep (this file)
+OPEN_SOURCE_PREP.md
+SECRETS_AUDIT.md

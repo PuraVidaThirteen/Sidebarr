@@ -1,5 +1,5 @@
 /**
- * Network — design tokens.
+ * Sidebarr — design tokens.
  *
  * A single source of truth for color, type, spacing, radius and elevation.
  * Every screen and component reads from here so the app feels like one system
@@ -9,7 +9,7 @@
 import { Platform } from 'react-native';
 
 /**
- * Brand palette. Network's identity is a confident indigo/iris paired with a
+ * Brand palette. Sidebarr's identity is a confident indigo/iris paired with a
  * warm coral accent — professional, but warmer and more human than the usual
  * corporate blue.
  */

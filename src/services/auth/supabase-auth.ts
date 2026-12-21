@@ -39,7 +39,7 @@ function rowToUser(row: ProfileRow, authUser?: SupabaseUser | null): User {
   return {
     id: row.id,
     name: row.name?.trim() || 'New member',
-    headline: row.headline?.trim() || 'New to Network',
+    headline: row.headline?.trim() || 'New to Sidebarr',
     company: row.company ?? undefined,
     location: row.location ?? undefined,
     avatar: row.avatar_url,
@@ -64,7 +64,7 @@ function userFromAuthUser(authUser: SupabaseUser): User {
   return {
     id: authUser.id,
     name: meta.full_name?.trim() || meta.name?.trim() || authUser.email?.split('@')[0] || 'New member',
-    headline: 'New to Network',
+    headline: 'New to Sidebarr',
     email: authUser.email ?? meta.email ?? '',
     avatar: meta.avatar_url || meta.picture || null,
     provider: providerFromAuthUser(authUser),
@@ -101,7 +101,7 @@ export async function fetchProfile(userId: string, authUser?: SupabaseUser | nul
   return user;
 }
 
-/** The current signed-in Network user from the persisted Supabase session. */
+/** The current signed-in Sidebarr user from the persisted Supabase session. */
 export async function currentUser(): Promise<User | null> {
   if (!supabase) return null;
   const { data } = await supabase.auth.getSession();
@@ -150,7 +150,7 @@ export async function signInAnonymously(seed?: { name?: string; email?: string }
     user ?? {
       id: authUser.id,
       name: seed?.name?.trim() || 'New member',
-      headline: 'New to Network',
+      headline: 'New to Sidebarr',
       email: seed?.email?.trim() ?? '',
       avatar: null,
       provider: 'email',

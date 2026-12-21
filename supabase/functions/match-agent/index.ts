@@ -1,4 +1,4 @@
-// Network — AI matching agent (Supabase Edge Function, Deno)
+// Sidebarr — AI matching agent (Supabase Edge Function, Deno)
 //
 // OpenAI ranks candidate professionals for a viewer and writes the "why you
 // match" reason for each. This is the intelligence behind Discover's smart
@@ -61,7 +61,7 @@ const MATCH_SCHEMA = {
   },
 };
 
-const SYSTEM = `You are Network's matchmaking engine. Network helps professionals meet people whose goals align — not just people with similar job titles.
+const SYSTEM = `You are Sidebarr's matchmaking engine. Sidebarr helps professionals meet people whose goals align — not just people with similar job titles.
 
 Given a viewer and a list of candidate professionals, score each candidate from 0 to 100 for networking fit with the viewer, and write a short, specific reason (max ~8 words, present tense) explaining the match.
 

@@ -1,4 +1,4 @@
-// Gather — paid expert session (Supabase Edge Function, Deno)
+// Sidebarr — paid expert session (Supabase Edge Function, Deno)
 //
 // The asker pays $75. The expert is owed $60. Gather keeps $15, and Stripe's
 // card fee comes out of that $15. Apple Pay and Google Pay show up on the
@@ -171,7 +171,7 @@ Deno.serve(async (req: Request) => {
   };
 
   // Destination charge: the expert's connected account receives $60, Gather
-  // keeps $15, and Stripe deducts its fee from Gather's share.
+  // keeps $15, and Stripe deducts its fee from Sidebarr's share.
   if (destination) {
     fields['payment_intent_data[application_fee_amount]'] = String(PLATFORM_FEE_CENTS);
     fields['payment_intent_data[transfer_data][destination]'] = destination;

@@ -1,4 +1,4 @@
-# Network — Edge Functions
+# Sidebarr — Edge Functions
 
 ## `match-agent` — AI matching (OpenAI)
 
@@ -52,7 +52,7 @@ supabase secrets set STRIPE_SECRET_KEY=sk_test_...
 supabase functions deploy book-session --no-verify-jwt --use-api
 ```
 
-Run `db/expert-payments.sql` in the SQL editor. When an expert has finished Stripe Connect, insert their `acct_...` id into `expert_stripe_accounts`. Until then the $75 lands in Gather's balance and $60 of it is owed to the expert.
+Run `db/expert-payments.sql` in the SQL editor. When an expert has finished Stripe Connect, insert their `acct_...` id into `expert_stripe_accounts`. Until then the $75 lands in Sidebarr's balance and $60 of it is owed to the expert.
 
 ## `gathering-agent` — natural-language gatherings
 
