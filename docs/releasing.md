@@ -10,11 +10,12 @@ Bump `version` in `app.json`, then:
 
 ```bash
 npx eas-cli build --platform ios --profile production
-npx eas-cli submit --platform ios --profile production
+npm run submit:ios
 ```
 
-`eas.json` doesn't hold the App Store Connect API key. Provide it as described in
-https://docs.expo.dev/submit/ios/.
+`npm run submit:ios` runs `eas submit` with the App Store Connect API key from `.env`
+(`EXPO_ASC_KEY_ID`, `EXPO_ASC_ISSUER_ID`, `EXPO_ASC_API_KEY_PATH`). Plain
+`npx eas-cli submit` doesn't read `.env`, so it would ask for the key.
 
 ## Over-the-air update
 
@@ -49,6 +50,5 @@ Run new files in `db/` before sending code that needs them.
 
 ## Store scripts
 
-`scripts/support-login.mjs` and `store/asc.mjs` call App Store Connect. They read the API key
-from `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_PATH` (the `.p8` file);
-`support-login.mjs` also reads them from `.env`.
+`scripts/support-login.mjs` and `store/asc.mjs` call App Store Connect with the same
+`EXPO_ASC_*` key settings from `.env`.

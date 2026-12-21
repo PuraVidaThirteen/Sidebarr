@@ -30,7 +30,8 @@
   "submit": {
     "production": {
       "ios": {
-        "_comment": "Configure your own ASC API key for submission. See https://docs.expo.dev/submit/ios/"
+        "_comment": "The API key comes from EXPO_ASC_* in .env: run npm run submit:ios. Forks: set your own app and key, see https://docs.expo.dev/submit/ios/",
+        "ascAppId": "6829309201"
       }
     }
   }

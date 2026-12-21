@@ -1,6 +1,6 @@
 /**
  * App Store Connect helper for Sidebarr (6829309201).
- * Reads the local API key (see ASC_* below), never prints it.
+ * Reads the local API key (EXPO_ASC_* in .env), never prints it.
  *
  *   node asc.mjs inspect
  *   node asc.mjs update
@@ -10,10 +10,16 @@ import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// App Store Connect API key, from the environment: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH (the .p8 file).
-const { ASC_KEY_ID: KEY_ID, ASC_ISSUER_ID: ISSUER, ASC_KEY_PATH: KEY_PATH } = process.env;
+// App Store Connect API key, from the project's .env or the environment:
+// EXPO_ASC_KEY_ID, EXPO_ASC_ISSUER_ID, EXPO_ASC_API_KEY_PATH (the .p8 file).
+try {
+  process.loadEnvFile(fileURLToPath(new URL('../.env', import.meta.url)));
+} catch {
+  // No .env: use the environment as it is.
+}
+const { EXPO_ASC_KEY_ID: KEY_ID, EXPO_ASC_ISSUER_ID: ISSUER, EXPO_ASC_API_KEY_PATH: KEY_PATH } = process.env;
 if (!KEY_ID || !ISSUER || !KEY_PATH) {
-  console.error('Set ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_PATH to your App Store Connect API key');
+  console.error('Set EXPO_ASC_KEY_ID, EXPO_ASC_ISSUER_ID and EXPO_ASC_API_KEY_PATH in .env');
   process.exit(1);
 }
 const APP_ID = '6829309201';

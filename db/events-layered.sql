@@ -2,7 +2,7 @@
 -- Run after schema.sql + events-discovery.sql. Idempotent / safe to re-run.
 --
 -- Luma/Eventbrite official APIs only list events you own. This layer lets
--- members create Network events, paste a public Luma/Eventbrite link, and
+-- members create Sidebarr events, paste a public Luma/Eventbrite link, and
 -- connect a public Luma calendar (re-ingested by ingest-events). The unofficial
 -- Luma discover feed and the Google-events aggregator stay server-side.
 
@@ -48,7 +48,7 @@ create policy "update own event calendars" on event_calendars
   using (profile_id = auth.uid())
   with check (profile_id = auth.uid());
 
--- Members may create native Network events as themselves. Imported Luma /
+-- Members may create native Sidebarr events as themselves. Imported Luma /
 -- Eventbrite rows are written by ingest-events (service role).
 grant select, insert, update, delete on table event_calendars to authenticated;
 grant insert, update on table events to authenticated;

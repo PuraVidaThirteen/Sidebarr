@@ -154,10 +154,10 @@ function derToRaw(der) {
   return raw;
 }
 
-/** App Store Connect API key, from the environment or .env: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH (the .p8 file). */
+/** App Store Connect API key, from .env or the environment: EXPO_ASC_KEY_ID, EXPO_ASC_ISSUER_ID, EXPO_ASC_API_KEY_PATH (the .p8 file). */
 function ascKey() {
   const env = { ...loadEnv(), ...process.env };
-  const { ASC_KEY_ID: id, ASC_ISSUER_ID: issuer, ASC_KEY_PATH: path } = env;
+  const { EXPO_ASC_KEY_ID: id, EXPO_ASC_ISSUER_ID: issuer, EXPO_ASC_API_KEY_PATH: path } = env;
   return id && issuer && path && existsSync(path) ? { id, issuer, path } : null;
 }
 
@@ -204,7 +204,7 @@ Also available on this account: report or block a person, a post, or a message. 
 
 async function publishReviewNotes(pass) {
   if (!ascKey()) {
-    console.log('App Store key not set (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH); review notes were not updated');
+    console.log('App Store key not set (EXPO_ASC_* in .env); review notes were not updated');
     return;
   }
   const versions = await asc(`/v1/apps/${ASC_APP_ID}/appStoreVersions?filter[platform]=IOS&limit=10`);

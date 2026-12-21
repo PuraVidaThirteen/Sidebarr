@@ -1,4 +1,4 @@
--- Network — DEV-ONLY policies
+-- Sidebarr — DEV-ONLY policies
 --
 -- While login is still mocked, the app talks to Supabase as the ANONYMOUS role.
 -- Your production policies only allow the `authenticated` role, so anonymous

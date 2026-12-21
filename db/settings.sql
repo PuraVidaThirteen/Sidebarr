@@ -1,4 +1,4 @@
--- Network — profile settings (discoverability + notification prefs)
+-- Sidebarr — profile settings (discoverability + notification prefs)
 -- Run after schema.sql. Existing rows default to discoverable + all notifs on.
 
 alter table profiles

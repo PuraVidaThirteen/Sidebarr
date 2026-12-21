@@ -1,4 +1,4 @@
--- Network — event search radius on the profile
+-- Sidebarr — event search radius on the profile
 -- Run after schema.sql / settings.sql. Existing rows default to 30 miles.
 
 alter table profiles

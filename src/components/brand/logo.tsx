@@ -36,7 +36,7 @@ export function Wordmark({ size = 44, showMark = true }: { size?: number; showMa
     <View style={styles.wordmark}>
       {showMark ? <LogoMark size={size} /> : null}
       <AppText variant="title2" rounded>
-        Network
+        Sidebarr
       </AppText>
     </View>
   );

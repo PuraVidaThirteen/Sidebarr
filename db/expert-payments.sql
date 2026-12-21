@@ -2,7 +2,7 @@
 -- Run in the Supabase SQL editor. Safe to re-run.
 --
 -- Until an expert has a connected Stripe account, the $75 charge stays in
--- Gather's Stripe balance: $60 is owed to the expert, $15 is Gather's fee
+-- Sidebarr's Stripe balance: $60 is owed to the expert, $15 is Sidebarr's fee
 -- (Stripe's card fee comes out of the $15). Once stripe_account_id is set,
 -- the charge splits automatically.
 

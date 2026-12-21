@@ -2,7 +2,6 @@
 
 Please don't open a public issue for a security vulnerability.
 
-<!-- TODO(owner): decide whether reports go to security@sidebarr.app or your own email, and set up that address. -->
 Email **security@sidebarr.app** with what you found and how to reproduce it.
 
 ## In scope

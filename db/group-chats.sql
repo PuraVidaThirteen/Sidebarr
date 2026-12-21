@@ -1,4 +1,4 @@
--- Group chats: multi-person threads (used by the Network map "invite to an
+-- Group chats: multi-person threads (used by the Sidebarr map "invite to an
 -- event" flow). A thread has members and messages; RLS scopes everything to the
 -- thread's members. Run once in the Supabase SQL editor. Safe to re-run.
 

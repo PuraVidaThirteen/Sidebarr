@@ -99,7 +99,7 @@ returns integer language sql stable as $$
 $$;
 
 -- ---------------------------------------------------------------------------
--- Events (sourced from Luma / Eventbrite / Network itself)
+-- Events (sourced from Luma / Eventbrite / Sidebarr itself)
 -- ---------------------------------------------------------------------------
 create type event_source as enum ('luma', 'eventbrite', 'network');
 create type event_format as enum ('In person', 'Virtual', 'Hybrid');

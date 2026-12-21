@@ -23,7 +23,7 @@ export function userFromProfile(profile: ProviderProfile): User {
   return {
     id: profile.subjectId ?? profile.email ?? `user_${profile.provider}`,
     name: profile.name?.trim() || 'New member',
-    headline: 'New to Network',
+    headline: 'New to Sidebarr',
     email: profile.email ?? '',
     avatar: profile.avatar ?? null,
     provider: profile.provider,

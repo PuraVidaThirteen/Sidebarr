@@ -49,7 +49,7 @@ Yes, please:
 - Tests, especially for pure functions
 - Cleaning up mock fallbacks that are missing or broken
 - Docs, typos and translations
-- Scoped features from the roadmap. Open an issue first so we agree on the shape.
+- Scoped features. Open an issue first so we agree on the shape.
 
 Probably not:
 

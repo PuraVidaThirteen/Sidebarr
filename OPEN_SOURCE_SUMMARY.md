@@ -1,6 +1,6 @@
 # Open-source prep: summary
 
-Branch `prep/open-source`, 12 commits on top of `main` (cf47e3e). Nothing has been
+Branch `prep/open-source`, 13 commits on top of `main` (cf47e3e). Nothing has been
 pushed, no PR is open, and nothing is merged.
 
 ## Checks
@@ -32,6 +32,7 @@ ref, organization ID, and a pooler URL with no password).
 - `.github/ISSUE_TEMPLATE/bug_report.md`, `.github/ISSUE_TEMPLATE/feature_request.md`,
   `.github/ISSUE_TEMPLATE/config.yml`, `.github/PULL_REQUEST_TEMPLATE.md`
 - `docs/android-setup.md`, `docs/releasing.md`
+- `scripts/eas-submit.mjs`, run as `npm run submit:ios`
 - `assets/screenshots/discover-light.png`, `assets/screenshots/discover-dark.png`
 - `OPEN_SOURCE_SUMMARY.md` (this file)
 
@@ -42,28 +43,29 @@ ref, organization ID, and a pooler URL with no password).
 
 **Changed substantially**
 - `README.md`: rewritten
-- `eas.json`: the `submit.production.ios` block replaced as the brief specified
-- `scripts/support-login.mjs` and `store/asc.mjs`: the Apple key comes from environment variables
+- `eas.json`: the App Store Connect key details are gone; `ascAppId` stays
+- `scripts/support-login.mjs` and `store/asc.mjs`: the Apple key comes from `EXPO_ASC_*` in `.env`
 - `store/capture-store.mjs` and `store/compose-store.py`: paths relative to the script
 - `.gitignore`: `supabase/.temp/` is no longer tracked (the files stay on disk)
 
 **Small edits**
 - Product name in comments: `theme.ts`, `logo.tsx`, `assembly-header.tsx`, `types.ts`,
-  `auth/types.ts`, `supabase-auth.ts`, `events.ts`, and the edge function headers.
+  `auth/types.ts`, `supabase-auth.ts`, `events.ts`, the edge functions and their README.
 - The match-agent system prompt.
-- `db/schema.sql` line 1 and `db/README.md`.
+- On screen: the default headline is now "New to Sidebarr", and the logo wordmark says Sidebarr.
+- Comments in `db/*.sql` (no SQL changed), `db/README.md`, and the `.env.example` header.
 - `package.json` and `package-lock.json`: the name and the license.
 - `scripts/export-legal-html.ts`: the new legal file names.
 
 ## Decisions the brief didn't settle
 
-- **Apple key details beyond `eas.json`.** You agreed to take them out of the two
-  scripts too. Both now read `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_PATH`;
-  `support-login.mjs` also reads them from `.env`. Add those three to your local `.env`
-  to keep using it.
-- **`eas.json` also lost `ascAppId`.** The brief's replacement block leaves it out.
-  `eas submit` will now ask for the key and app, or read them from EAS's own
-  environment variables.
+- **The Apple key lives in your local `.env`.** It's stored as `EXPO_ASC_KEY_ID`,
+  `EXPO_ASC_ISSUER_ID` and `EXPO_ASC_API_KEY_PATH`: the names EAS itself uses. EAS
+  doesn't read `.env` on its own, so `npm run submit:ios` loads it first;
+  `support-login.mjs` and `store/asc.mjs` read the same three. The worktree's `.env`
+  is a link to the main checkout's, so there's one copy. `.env` is gitignored.
+- **`ascAppId` stays in `eas.json`.** The brief dropped it, but it's public (it's in the
+  App Store URL) and submission needs it.
 - **Release steps moved to `docs/releasing.md`.** The new README has no place for
   them, and they were worth keeping.
 - **The old README's v1 feature list, architecture tree and roadmap were dropped.**
@@ -78,44 +80,37 @@ ref, organization ID, and a pooler URL with no password).
   "Discover" tab is a different screen. I treated the brief's "Discover tab" as
   `/discover`.
 
-## Left alone and flagged
+## Changed after the brief, at your request
 
-**Text on screen (the rule was not to change it)**
-- `src/components/brand/logo.tsx`: the `Wordmark` component renders "Network". Nothing
-  imports it.
-- The default profile headline "New to Network", in `src/services/auth/types.ts:26`
-  and `src/services/auth/supabase-auth.ts:42,67,153`. New members can see it.
+The brief said not to change text on screen. You asked for these anyway:
+- The default headline is "New to Sidebarr". Members who already saved "New to
+  Network" to their profile keep it until they edit it.
+- The unused `Wordmark` component says Sidebarr.
 
-**Outside the brief's limits**
-- `.env.example` line 1 says "Gather — configuration". The brief said not to touch the file.
-- Other `db/*.sql` headers still say "Network —", and so does `db/schema.sql:102`. The
-  brief allowed only the one comment change.
+## Left alone
 
-**Identifiers that stay by design**
-- `'network'` as an event-source value (in the database enum and the code), and the
-  `network.session.v1` storage key.
-- The `gather://` scheme, the bundle IDs, and `slug: "gather"`.
-- The mock email `alex@networkapp.io`.
-
-**A mismatch with the brief**
-- The Android package in `app.json` is `com.puravidasoftware.sidebarr`, not
-  `com.puravidasoftware.gather`. I left it as it is.
+- **Identifiers that stay by design:**
+  - `'network'` as an event-source value (in the database enum and the code), and the
+    `network.session.v1` storage key.
+  - The `gather://` scheme, the bundle IDs, and `slug: "gather"`.
+  - The mock email `alex@networkapp.io`.
+- **A mismatch with the brief:** the Android package in `app.json` is
+  `com.puravidasoftware.sidebarr`, not `com.puravidasoftware.gather`. I left it as it is.
 
 ## TODOs for you
 
+These need you; they can't be done from code.
+
 1. **Legal review.** Read the privacy policy's data practices and sub-processors
    (OpenAI and others) yourself before going public. I didn't edit them.
-2. **Email addresses.** Choose the security contact in `SECURITY.md` (there's a TODO
-   comment) and set up `security@sidebarr.app` and `conduct@sidebarr.app`.
-3. **App Store Connect key.** Configure it for `eas submit` (see `docs/releasing.md`).
-4. **Issue template.** Replace `<owner>` in `.github/ISSUE_TEMPLATE/config.yml` once
-   the repo exists.
-5. **CLA Assistant.** Set it up; `CONTRIBUTING.md` and the README already mention it.
-6. **Roadmap.** `CONTRIBUTING.md` invites "scoped features from the roadmap", but there
-   isn't a public one yet. Issues or a GitHub Project would do.
-7. **Supabase project name.** It's still "Network v1" in the dashboard, which only
-   shows in `supabase/.temp/`, now untracked.
-8. **Cleanup once you've reviewed:**
-   - The worktree's `node_modules` is a symlink to the main checkout. It's ignored
-     through the repo's shared `.git/info/exclude`, where I added a `node_modules` line.
+2. **Email addresses.** Create `security@sidebarr.app` and `conduct@sidebarr.app`,
+   or forward them to you.
+3. **CLA Assistant.** Set it up; `CONTRIBUTING.md` and the README already mention it.
+4. **Repo name.** `.github/ISSUE_TEMPLATE/config.yml` assumes the public repo is
+   `PuraVidaThirteen/Sidebarr`. Change it if it isn't.
+5. **Supabase project name.** Rename "Network v1" to Sidebarr in the Supabase dashboard,
+   under Project Settings → General.
+6. **Cleanup once you've reviewed:**
+   - The worktree's `node_modules` and `.env` are links to the main checkout's. The
+     repo's shared `.git/info/exclude` has an extra `node_modules` line.
    - Remove the worktree with `git worktree remove ../Sidebarr-open-source`.
