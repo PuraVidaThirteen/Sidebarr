@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AssemblyHeader } from '@/components/brand/assembly-header';
@@ -71,7 +71,7 @@ export function GroupInviteModal({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} onShow={draftFresh}>
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.fill} behavior="padding">
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Dismiss" />
         <View style={[styles.sheet, { backgroundColor: theme.surfaceElevated, paddingBottom: insets.bottom + Spacing.lg }]}>
           <View style={[styles.grabber, { backgroundColor: theme.border }]} />

@@ -109,7 +109,7 @@ export default function ConnectCalendar() {
         <View style={styles.headerSpacer} />
       </View>
 
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.flex} behavior="padding">
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <AppText variant="subhead" tone="secondary">
             Paste a Luma calendar, event, or luma.link. We follow the hosting calendar and pull its upcoming events.

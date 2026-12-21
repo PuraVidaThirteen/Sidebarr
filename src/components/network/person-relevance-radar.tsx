@@ -6,6 +6,9 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { RelevanceScore } from '@/data/types';
 
+/** Extra width on each side, so the longest side label isn't cut off. */
+const LABEL_ROOM = 28;
+
 const SHORT_LABEL: Record<string, string> = {
   interests: 'Interests',
   mutuals: 'Mutuals',
@@ -39,7 +42,10 @@ export function PersonRelevanceRadar({ score, size = 220, color }: { score: Rele
 
   return (
     <View style={styles.wrap}>
-      <Svg width={size} height={size}>
+      <Svg
+        width={size + LABEL_ROOM * 2}
+        height={size}
+        viewBox={`${-LABEL_ROOM} 0 ${size + LABEL_ROOM * 2} ${size}`}>
         {/* Concentric polygon web */}
         {gridLevels.map((lvl) => (
           <Polygon
