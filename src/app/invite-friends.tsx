@@ -112,7 +112,7 @@ export default function InviteFriends() {
 
   const invite = async (method: InviteMethod, name?: string) => {
     setError(null);
-    const message = inviteMessage(name ? [name] : [], code);
+    const message = inviteMessage(name ? [name] : [], code, Platform.OS === 'android');
     try {
       await Linking.openURL(inviteUrl(method, message, Platform.OS));
     } catch {
@@ -183,8 +183,8 @@ export default function InviteFriends() {
             icon="search"
             value={query}
             onChangeText={setQuery}
-            placeholder="Name, phone number, or email"
-            accessibilityLabel="Name, phone number, or email"
+            placeholder={Platform.OS === 'android' ? 'Phone number or email' : 'Name, phone number, or email'}
+            accessibilityLabel={Platform.OS === 'android' ? 'Phone number or email' : 'Name, phone number, or email'}
             autoCapitalize="none"
             autoCorrect={false}
             clearButtonMode="while-editing"
@@ -252,7 +252,7 @@ export default function InviteFriends() {
             label="Share invite another way"
             icon="share-outline"
             variant="secondary"
-            onPress={() => share(inviteMessage([], code))}
+            onPress={() => share(inviteMessage([], code, Platform.OS === 'android'))}
           />
         </View>
       </KeyboardAvoidingView>

@@ -11,8 +11,8 @@ Eventbrite), 1:1 **Connections**, **Messaging**, and a **Profile**. Five sign-in
 methods: Google, LinkedIn, GitHub, Apple, Email.
 
 The app name is **Sidebarr**. Bundle id stays `com.PuraVidaSoftware.Gather`
-(Android: `com.puravidasoftware.gather`) so it matches the App Store app
-already set up on that id. Scheme: `gather://`.
+so it matches the App Store app already set up on that id. The Android package
+is `com.puravidasoftware.sidebarr` (renamed before the first Play upload). Scheme: `gather://`.
 
 ## Stack
 

@@ -34,7 +34,7 @@
       }
     },
     "android": {
-      "package": "com.puravidasoftware.gather",
+      "package": "com.puravidasoftware.sidebarr",
       "adaptiveIcon": {
         "backgroundColor": "#5B5BD6",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -43,7 +43,10 @@
       },
       "predictiveBackGestureEnabled": false,
       "blockedPermissions": [
-        "android.permission.WRITE_CONTACTS"
+        "android.permission.READ_CONTACTS",
+        "android.permission.WRITE_CONTACTS",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
       ]
     },
     "web": {

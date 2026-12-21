@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ConnectionRow } from '@/components/connection-row';
 import { Avatar } from '@/components/ui/avatar';
@@ -114,7 +114,7 @@ export default function Connections() {
         <View style={styles.importText}>
           <AppText variant="callout">Invite Friends</AppText>
           <AppText variant="footnote" tone="secondary">
-            Search your contacts, or type a number or email
+            {Platform.OS === 'android' ? 'Type a number or email, or share a link' : 'Search your contacts, or type a number or email'}
           </AppText>
         </View>
         <Ionicons name="chevron-forward" size={18} color={theme.textTertiary} />

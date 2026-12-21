@@ -71,7 +71,7 @@ function errorText(error: unknown): string {
 
 /** The user sends this. Sidebarr does not email the list. */
 async function deliverInvite(people: ImportedContact[], code: string | null): Promise<'sent' | 'copied' | 'dismissed'> {
-  const message = inviteMessage(people.map((person) => person.name), code);
+  const message = inviteMessage(people.map((person) => person.name), code, Platform.OS === 'android');
   const only = people.length === 1 ? people[0] : undefined;
   if (only?.email) {
     const url = `mailto:${encodeURIComponent(only.email)}?subject=${encodeURIComponent('Connect on Sidebarr')}&body=${encodeURIComponent(message)}`;
