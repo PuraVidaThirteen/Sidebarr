@@ -92,12 +92,12 @@ function renderPage(doc: LegalDocument, other: { label: string; href: string }) 
 
 mkdirSync(outDir, { recursive: true });
 writeFileSync(
-  join(outDir, 'gathering-terms-of-service.html'),
+  join(outDir, 'sidebarr-terms-of-service.html'),
   renderPage(TERMS_DOC, { label: 'Privacy Policy', href: PRIVACY_URL }),
 );
 writeFileSync(
-  join(outDir, 'gathering-privacy-policy.html'),
+  join(outDir, 'sidebarr-privacy-policy.html'),
   renderPage(PRIVACY_DOC, { label: 'Terms of Service', href: TERMS_URL }),
 );
-console.log('Wrote legal/gathering-terms-of-service.html');
-console.log('Wrote legal/gathering-privacy-policy.html');
+console.log('Wrote legal/sidebarr-terms-of-service.html');
+console.log('Wrote legal/sidebarr-privacy-policy.html');
