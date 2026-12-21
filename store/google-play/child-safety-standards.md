@@ -1,6 +1,6 @@
 # Sidebarr Child Safety Standards
 
-*Pura Vida Software, LLC · Last updated: December 21, 2026*
+*PuraVidaSoftware, LLC · Last updated: December 21, 2026*
 
 Sidebarr is a professional networking app for adults. These standards explain
 how we prevent, find and act on child sexual abuse and exploitation (CSAE),

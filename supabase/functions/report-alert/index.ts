@@ -31,6 +31,15 @@ function line(label: string, person: Person | undefined, id: string | null): str
 }
 
 Deno.serve(async (req: Request) => {
+  try {
+    return await handle(req);
+  } catch (error) {
+    console.error('report-alert failed', error);
+    return new Response(`failed: ${error instanceof Error ? error.message : String(error)}`.slice(0, 300), { status: 500 });
+  }
+});
+
+async function handle(req: Request): Promise<Response> {
   if (req.method !== 'POST') return new Response('POST required', { status: 405 });
 
   const secret = Deno.env.get('REPORT_ALERT_SECRET');
@@ -81,8 +90,15 @@ Deno.serve(async (req: Request) => {
       subject,
       content: body,
     });
+  } catch (error) {
+    console.error('report-alert send failed', error);
+    return new Response(`send failed: ${error instanceof Error ? error.message : String(error)}`.slice(0, 300), { status: 502 });
   } finally {
-    await client.close();
+    try {
+      await client.close();
+    } catch {
+      // already closed
+    }
   }
   return new Response('sent');
-});
+}
