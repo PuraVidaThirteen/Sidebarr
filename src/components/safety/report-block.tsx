@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Alert, Pressable } from 'react-native';
 
-import { REPORT_REASONS, blockUser, reportContent, type ReportTarget } from '@/services/safety/moderation';
+import { askReportReason } from '@/components/safety/report-reason-sheet';
+import { blockUser, reportContent, type ReportTarget } from '@/services/safety/moderation';
 
 type SafetyTarget = {
   name: string;
@@ -21,27 +22,21 @@ function finishBlock(target: SafetyTarget) {
 }
 
 function chooseReason(target: SafetyTarget) {
-  Alert.alert(`Report ${target.name}`, 'Why are you reporting this?', [
-    ...REPORT_REASONS.map((reason) => ({
-      text: reason,
-      onPress: () => {
-        reportContent({
-          userId: target.userId,
-          targetType: target.targetType,
-          targetId: target.targetId,
-          reason,
-        })
-          .then(() =>
-            Alert.alert('Report sent', 'Thanks. You can also block them so they disappear right away.', [
-              { text: 'Not now', style: 'cancel' },
-              { text: 'Block', style: 'destructive', onPress: () => finishBlock(target) },
-            ]),
-          )
-          .catch((error: Error) => Alert.alert('Could not report', error.message));
-      },
-    })),
-    { text: 'Cancel', style: 'cancel' },
-  ]);
+  askReportReason(target.name, (reason) => {
+    reportContent({
+      userId: target.userId,
+      targetType: target.targetType,
+      targetId: target.targetId,
+      reason,
+    })
+      .then(() =>
+        Alert.alert('Report sent', 'Thanks. You can also block them so they disappear right away.', [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'Block', style: 'destructive', onPress: () => finishBlock(target) },
+        ]),
+      )
+      .catch((error: Error) => Alert.alert('Could not report', error.message));
+  });
 }
 
 /** Report and block menu. Blocking takes effect immediately. */
