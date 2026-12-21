@@ -2,7 +2,7 @@
 
 Please don't open a public issue for a security vulnerability.
 
-Email **security@sidebarr.app** with what you found and how to reproduce it.
+Email **support@puravidasoftware.tech** with what you found and how to reproduce it.
 
 ## In scope
 

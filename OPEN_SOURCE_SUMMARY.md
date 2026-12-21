@@ -103,14 +103,12 @@ These need you; they can't be done from code.
 
 1. **Legal review.** Read the privacy policy's data practices and sub-processors
    (OpenAI and others) yourself before going public. I didn't edit them.
-2. **Email addresses.** Create `security@sidebarr.app` and `conduct@sidebarr.app`,
-   or forward them to you.
-3. **CLA Assistant.** Set it up; `CONTRIBUTING.md` and the README already mention it.
-4. **Repo name.** `.github/ISSUE_TEMPLATE/config.yml` assumes the public repo is
+2. **CLA Assistant.** Set it up; `CONTRIBUTING.md` and the README already mention it.
+3. **Repo name.** `.github/ISSUE_TEMPLATE/config.yml` assumes the public repo is
    `PuraVidaThirteen/Sidebarr`. Change it if it isn't.
-5. **Supabase project name.** Rename "Network v1" to Sidebarr in the Supabase dashboard,
+4. **Supabase project name.** Rename "Network v1" to Sidebarr in the Supabase dashboard,
    under Project Settings → General.
-6. **Cleanup once you've reviewed:**
+5. **Cleanup once you've reviewed:**
    - The worktree's `node_modules` and `.env` are links to the main checkout's. The
      repo's shared `.git/info/exclude` has an extra `node_modules` line.
    - Remove the worktree with `git worktree remove ../Sidebarr-open-source`.
