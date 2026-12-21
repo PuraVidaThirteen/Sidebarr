@@ -3,6 +3,7 @@ import { supabase } from '@/services/supabase/client';
 export type ReportTarget = 'profile' | 'message' | 'post' | 'problem';
 
 export const REPORT_REASONS = [
+  'Child safety',
   'Spam',
   'Harassment',
   'Hate or threats',

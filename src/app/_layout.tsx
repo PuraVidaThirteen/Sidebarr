@@ -6,6 +6,7 @@ import { LogBox } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { ReportReasonSheetHost } from '@/components/safety/report-reason-sheet';
 import { DesktopFrame } from '@/components/web/desktop-frame';
 import { Colors } from '@/constants/theme';
 import { AuthProvider, useAuth } from '@/context/auth';
@@ -83,6 +84,7 @@ function RootNavigator() {
         <Stack.Screen name="auth-callback" />
         <Stack.Screen name="invite/[code]" />
       </Stack>
+      <ReportReasonSheetHost />
     </ThemeProvider>
     </DesktopFrame>
   );
