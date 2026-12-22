@@ -63,7 +63,7 @@
     "submit:ios": "node --env-file-if-exists=.env scripts/eas-submit.mjs",
     "ota:preview": "npx eas-cli update --channel preview --environment production",
     "ota:testflight": "npx eas-cli update --channel testflight --environment production",
-    "ota:promote": "npx eas-cli update:republish --channel testflight --destination-channel production",
+    "ota:promote": "node scripts/ota-promote.mjs",
     "ota:production": "npx eas-cli update --channel production --environment production",
     "users": "node scripts/count-users.mjs",
     "check:auth": "node scripts/check-auth.mjs",
