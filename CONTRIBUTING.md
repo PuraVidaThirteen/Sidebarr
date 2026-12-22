@@ -77,11 +77,11 @@ Checks:
 ```bash
 npx tsc --noEmit        # typecheck
 npx expo lint           # lint
-npm run test:gathering  # one test, via its npm script
-npx tsx src/utils/format.test.ts   # every other test runs the same way
+npm test                # every src/**/*.test.ts
+npx tsx src/utils/format.test.ts   # or run a single test
 ```
 
-To run every test: `for t in $(git ls-files 'src/**/*.test.ts'); do npx tsx "$t" || break; done`
+`npm test` prints which tests failed and exits non-zero if any did.
 
 ### EAS builds
 
