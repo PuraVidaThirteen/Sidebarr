@@ -198,37 +198,65 @@ function venuePin(raw: any): { latitude?: number; longitude?: number } {
   return { latitude, longitude };
 }
 
-function lumaToRow(entry: any): EventRow | null {
-  const e = entry?.event ?? entry;
-  const id = e?.api_id;
-  const start = e?.start_at ?? entry?.start_at;
-  if (!id || !start) return null;
-  const geo = e?.geo_address_info ?? {};
-  const hosts: any[] = Array.isArray(entry?.hosts) ? entry.hosts : [];
-  const host = hosts[0]?.name || entry?.calendar?.name || e?.host?.name || '';
-  const ticket = entry?.ticket_info ?? {};
-  const online = e?.location_type === 'online';
-  const slug = typeof e?.url === 'string' ? e.url.replace(/^https?:\/\/[^/]+\//, '') : '';
-  const url = slug ? (slug.startsWith('http') ? slug : `https://luma.com/${slug}`) : null;
-  const pin = venuePin(geo?.place_coordinate ?? geo?.coordinate ?? e?.coordinate);
-  const description = plainText(entry?.description_mirror ?? e?.description_mirror ?? entry?.description ?? e?.description);
-  const guestCount = lumaGuestCount(entry, e);
+function lumaHost(entry: any, event: any): string {
+  const hosts = Array.isArray(entry?.hosts) ? entry.hosts : [];
+  return hosts[0]?.name || entry?.calendar?.name || event.host?.name || '';
+}
+
+function lumaUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const slug = raw.replace(/^https?:\/\/[^/]+\//, '');
+  if (!slug) return null;
+  return slug.startsWith('http') ? slug : `https://luma.com/${slug}`;
+}
+
+function lumaCity(geo: any): string | null {
+  if (geo.city) return geo.city;
+  return typeof geo.city_state === 'string' ? geo.city_state.split(',')[0] : null;
+}
+
+function lumaLocation(event: any): Pick<EventRow, 'venue' | 'city' | 'format' | 'latitude' | 'longitude'> {
+  const geo = event.geo_address_info ?? {};
+  const online = event.location_type === 'online';
   return {
-    source: 'luma',
-    source_id: String(id),
-    title: e?.name ?? 'Untitled event',
-    host,
+    venue: geo.full_address || geo.address || geo.city_state || (online ? 'Virtual' : null),
+    city: lumaCity(geo),
+    ...venuePin(geo.place_coordinate ?? geo.coordinate ?? event.coordinate),
+    format: online ? 'Virtual' : 'In person',
+  };
+}
+
+function lumaPrice(ticket: any): string {
+  if (ticket?.is_free === true) return 'Free';
+  return ticket?.price ? String(ticket.price) : 'See details';
+}
+
+function lumaDetails(entry: any, event: any): Pick<EventRow, 'description' | 'source_attendee_count'> {
+  const description = plainText(entry.description_mirror ?? event.description_mirror ?? entry.description ?? event.description);
+  const guestCount = lumaGuestCount(entry, event);
+  return {
     ...(description ? { description } : {}),
     ...(guestCount != null ? { source_attendee_count: guestCount } : {}),
-    cover_url: e?.cover_url ?? null,
+  };
+}
+
+function lumaToRow(entry: any): EventRow | null {
+  const event = entry?.event ?? entry;
+  if (!event?.api_id) return null;
+  const start = event.start_at ?? entry.start_at;
+  if (!start) return null;
+  return {
+    source: 'luma',
+    source_id: String(event.api_id),
+    title: event.name ?? 'Untitled event',
+    host: lumaHost(entry, event),
+    ...lumaDetails(entry, event),
+    cover_url: event.cover_url ?? null,
     starts_at: new Date(start).toISOString(),
-    venue: geo.full_address || geo.address || geo.city_state || (online ? 'Virtual' : null),
-    city: geo.city || (typeof geo.city_state === 'string' ? geo.city_state.split(',')[0] : null),
-    ...pin,
-    format: online ? 'Virtual' : 'In person',
-    price: ticket.is_free === true ? 'Free' : ticket.price ? String(ticket.price) : 'See details',
+    ...lumaLocation(event),
+    price: lumaPrice(entry.ticket_info),
     tags: ['Luma'],
-    url,
+    url: lumaUrl(event.url),
   };
 }
 
