@@ -1,7 +1,7 @@
 // Sidebarr — delete the signed-in account.
 //
 // Removes the profile (messages, posts, and connections cascade) and the
-// sign-in record. Called from Profile → Delete account.
+// sign-in record. Called from Profile → Privacy & account → Delete account.
 
 import { createClient } from 'npm:@supabase/supabase-js';
 
