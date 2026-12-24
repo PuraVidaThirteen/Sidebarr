@@ -24,7 +24,7 @@ export default function PrivacySettings() {
         <Pressable onPress={() => router.back()} hitSlop={12} accessibilityLabel="Back">
           <Ionicons name="chevron-back" size={26} color={theme.text} />
         </Pressable>
-        <AppText variant="headline">Privacy</AppText>
+        <AppText variant="headline">Privacy & account</AppText>
         <View style={styles.spacer} />
       </View>
 
@@ -59,7 +59,7 @@ export default function PrivacySettings() {
               Delete account
             </AppText>
             <AppText variant="footnote" tone="secondary" style={styles.desc}>
-              Removes your profile, messages, and sign-in from Sidebarr.
+              Permanently removes your profile, messages, connections, and sign-in from Sidebarr. This can’t be undone.
             </AppText>
           </Pressable>
         </Card>

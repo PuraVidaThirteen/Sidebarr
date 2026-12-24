@@ -15,7 +15,6 @@ import { useAuth } from '@/context/auth';
 import type { AuthProviderId } from '@/data/types';
 import { useTheme } from '@/hooks/use-theme';
 import { APP_BUILD, APP_VERSION, latestUpdate } from '@/utils/app-version';
-import { confirmDeleteAccount } from '@/utils/confirm-delete-account';
 import { DEFAULT_EVENT_RADIUS_MILES } from '@/utils/geo';
 
 const PROVIDER_META: Record<AuthProviderId, { icon: keyof typeof Ionicons.glyphMap; label: string }> = {
@@ -76,7 +75,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 export default function Profile() {
   const theme = useTheme();
   const router = useRouter();
-  const { user, signOut, deleteAccount } = useAuth();
+  const { user, signOut } = useAuth();
   if (!user) return null;
   const provider = PROVIDER_META[user.provider] ?? PROVIDER_META.email;
 
@@ -233,7 +232,7 @@ export default function Profile() {
             <View style={[styles.rowDivider, { backgroundColor: theme.border }]} />
             <Row
               icon="shield-checkmark-outline"
-              label="Privacy"
+              label="Privacy & account"
               onPress={() => router.push('/settings-privacy' as Href)}
             />
             <View style={[styles.rowDivider, { backgroundColor: theme.border }]} />
@@ -267,21 +266,6 @@ export default function Profile() {
             <InfoRow label="Build" value={APP_BUILD} />
             <View style={[styles.infoDivider, { backgroundColor: theme.border }]} />
             <InfoRow label="Latest update" value={latestUpdate()} />
-          </Card>
-
-          <View style={styles.dangerHeader}>
-            <View style={[styles.dangerLine, { backgroundColor: theme.danger }]} />
-            <Ionicons name="warning" size={16} color={theme.danger} />
-            <AppText variant="callout" color={theme.danger} accessibilityRole="header">
-              Danger
-            </AppText>
-            <View style={[styles.dangerLine, { backgroundColor: theme.danger }]} />
-          </View>
-          <AppText variant="footnote" tone="secondary" center>
-            Deleting your account permanently removes your profile, messages, and connections. This can’t be undone.
-          </AppText>
-          <Card padded style={[styles.dangerCard, styles.settings]}>
-            <Row icon="trash-outline" label="Delete account" danger onPress={() => confirmDeleteAccount(deleteAccount)} />
           </Card>
         </View>
       </ScrollView>
@@ -325,9 +309,6 @@ const styles = StyleSheet.create({
   settings: { paddingVertical: Spacing.xs },
   settingRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md },
   settingIcon: { width: 36, height: 36, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
-  dangerHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginTop: Spacing.huge, marginBottom: Spacing.sm },
-  dangerLine: { flex: 1, height: 1 },
-  dangerCard: { marginTop: Spacing.md },
   flex: { flex: 1 },
   rowDivider: { height: StyleSheet.hairlineWidth, marginLeft: 48 },
   aboutTitle: { marginTop: Spacing.xxl, marginBottom: Spacing.md },
