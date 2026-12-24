@@ -20,7 +20,7 @@ import { Card } from '@/components/ui/card';
 import { AppText } from '@/components/ui/text';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
-import type { Constellation, NetworkEvent, Person, RelevanceScore } from '@/data/types';
+import type { Constellation, NetworkEvent, Person, RelevanceScore, User } from '@/data/types';
 import { useTabRoot } from '@/hooks/use-tab-root';
 import { useTheme } from '@/hooks/use-theme';
 import { getEvents } from '@/services/data/events';
@@ -69,6 +69,15 @@ function OrbitSwitch({ value, onChange }: { value: OrbitView; onChange: (next: O
 function formatEventDate(iso: string): string {
   const d = new Date(iso);
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function mapSubtitle(level: Level, orbitView: OrbitView, inviteMode: boolean): string {
+  if (inviteMode) return 'Tap people to invite, then choose an event.';
+  if (level === 'galaxy') return 'A relevance map of your network. Tap a constellation, or a problem by subject.';
+  if (level === 'person') return 'Why this person matters — and what to do about it.';
+  if (orbitView === 'problems') return 'Problems in this constellation, closest to you first.';
+  if (orbitView === 'timeline') return 'Events in this constellation, soonest first.';
+  return 'Closer to the center means more relevant to you right now.';
 }
 
 export default function NetworkMap() {
@@ -254,23 +263,58 @@ export default function NetworkMap() {
     router.push(`/group/${threadId}` as Href);
   };
 
-  const crumbs = [{ key: 'root', label: 'Discover' }];
-  if (level !== 'galaxy' && cluster) crumbs.push({ key: 'cluster', label: cluster.label });
-  if (level === 'person' && person) crumbs.push({ key: 'person', label: person.name.split(' ')[0] });
-
   const clusterColor = cluster ? theme[KIND_COLOR[cluster.kind]] : theme.primary;
-
-  // Key for the node badges: how each person is tied to you.
-  const tieKey: { tie: NetworkTie; icon: keyof typeof Ionicons.glyphMap; color: string; label: string }[] = [
-    { tie: 'connected', icon: 'checkmark', color: theme.success, label: 'Connected' },
-    { tie: 'requested', icon: 'time', color: theme.warning, label: 'Requested' },
-    { tie: 'suggested', icon: 'sparkles', color: theme.primary, label: 'Suggested' },
-  ];
   const clusterEvents = cluster ? (eventsByCluster.get(cluster.id) ?? []) : [];
-  const showLegend = !loading && constellations.length > 0 && (level === 'galaxy' || (level === 'orbit' && orbitView === 'map'));
 
-  return (
-    <View style={[styles.root, { backgroundColor: theme.background }]}>
+  function getBreadcrumbs() {
+    const crumbs = [{ key: 'root', label: 'Discover' }];
+    if (level !== 'galaxy' && cluster) crumbs.push({ key: 'cluster', label: cluster.label });
+    if (level === 'person' && person) crumbs.push({ key: 'person', label: person.name.split(' ')[0] });
+
+    return crumbs;
+  }
+
+  function renderHeaderActions(user: User) {
+    return (
+      <View style={styles.headerActions}>
+        <Pressable
+          onPress={() => router.push('/messages' as Href)}
+          accessibilityLabel="Messages"
+          style={[styles.iconBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <Ionicons name="chatbubble-ellipses-outline" size={18} color={theme.text} />
+        </Pressable>
+        {level === 'orbit' && orbitView !== 'problems' ? (
+          <Pressable
+            onPress={() => (inviteMode ? exitInvite() : setInviteMode(true))}
+            accessibilityLabel={inviteMode ? 'Cancel invite' : 'Invite people to an event'}
+            style={[
+              styles.iconBtn,
+              { backgroundColor: inviteMode ? theme.primary : theme.surface, borderColor: theme.border },
+            ]}>
+            <Ionicons
+              name={inviteMode ? 'close' : 'paper-plane-outline'}
+              size={18}
+              color={inviteMode ? theme.onPrimary : theme.text}
+            />
+          </Pressable>
+        ) : null}
+        <Pressable onPress={() => router.push('/(app)/profile' as Href)} accessibilityLabel="Your profile" hitSlop={6}>
+          <Avatar name={user.name} uri={user.avatar} size={40} />
+        </Pressable>
+      </View>
+    );
+  }
+
+  function renderHeader(user: User) {
+    // Key for the node badges: how each person is tied to you.
+    const tieKey: { tie: NetworkTie; icon: keyof typeof Ionicons.glyphMap; color: string; label: string }[] = [
+      { tie: 'connected', icon: 'checkmark', color: theme.success, label: 'Connected' },
+      { tie: 'requested', icon: 'time', color: theme.warning, label: 'Requested' },
+      { tie: 'suggested', icon: 'sparkles', color: theme.primary, label: 'Suggested' },
+    ];
+    const showLegend =
+      !loading && constellations.length > 0 && (level === 'galaxy' || (level === 'orbit' && orbitView === 'map'));
+    return (
       <SafeAreaView edges={['top']} style={styles.header}>
         <View style={styles.titleRow}>
           <View style={styles.flex}>
@@ -278,52 +322,14 @@ export default function NetworkMap() {
               Discover
             </AppText>
             <AppText variant="footnote" tone="secondary" style={styles.subtitle}>
-              {inviteMode
-                ? 'Tap people to invite, then choose an event.'
-                : level === 'galaxy'
-                  ? 'A relevance map of your network. Tap a constellation, or a problem by subject.'
-                  : level === 'orbit' && orbitView === 'problems'
-                    ? 'Problems in this constellation, closest to you first.'
-                    : level === 'orbit' && orbitView === 'timeline'
-                      ? 'Events in this constellation, soonest first.'
-                      : level === 'orbit'
-                        ? 'Closer to the center means more relevant to you right now.'
-                        : 'Why this person matters — and what to do about it.'}
+              {mapSubtitle(level, orbitView, inviteMode)}
             </AppText>
           </View>
-          <View style={styles.headerActions}>
-            <Pressable
-              onPress={() => router.push('/messages' as Href)}
-              accessibilityLabel="Messages"
-              style={[styles.iconBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-              <Ionicons name="chatbubble-ellipses-outline" size={18} color={theme.text} />
-            </Pressable>
-            {level === 'orbit' && orbitView !== 'problems' ? (
-              <Pressable
-                onPress={() => (inviteMode ? exitInvite() : setInviteMode(true))}
-                accessibilityLabel={inviteMode ? 'Cancel invite' : 'Invite people to an event'}
-                style={[
-                  styles.iconBtn,
-                  { backgroundColor: inviteMode ? theme.primary : theme.surface, borderColor: theme.border },
-                ]}>
-                <Ionicons
-                  name={inviteMode ? 'close' : 'paper-plane-outline'}
-                  size={18}
-                  color={inviteMode ? theme.onPrimary : theme.text}
-                />
-              </Pressable>
-            ) : null}
-            <Pressable
-              onPress={() => router.push('/(app)/profile' as Href)}
-              accessibilityLabel="Your profile"
-              hitSlop={6}>
-              <Avatar name={user.name} uri={user.avatar} size={40} />
-            </Pressable>
-          </View>
+          {renderHeaderActions(user)}
         </View>
         <View style={styles.breadcrumbRow}>
           <View style={styles.flex}>
-            <NetworkBreadcrumb crumbs={crumbs} onJump={jump} />
+            <NetworkBreadcrumb crumbs={getBreadcrumbs()} onJump={jump} />
           </View>
         </View>
         {level === 'orbit' && cluster ? (
@@ -368,12 +374,149 @@ export default function NetworkMap() {
           </View>
         ) : null}
       </SafeAreaView>
+    );
+  }
 
-      {loading ? (
+  function renderOrbit(user: User, cluster: Constellation) {
+    if (orbitView === 'problems')
+      return (
+        <ProblemBoard
+          subject={cluster.kind === 'interest' || cluster.kind === 'role' ? cluster.label : null}
+          memberIds={cluster.memberIds}
+          viewer={user}
+          onOpenSubject={openSubject}
+        />
+      );
+    if (orbitView === 'timeline')
+      return (
+        <EventTimeline
+          events={clusterEvents}
+          emptyLabel={`No events tagged ${cluster.label} yet.`}
+          onSelect={(e) => router.push(`/event/${e.id}` as Href)}
+        />
+      );
+    if (overflowOpen)
+      return (
+        <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
+          {members.map((m) => (
+            <Pressable
+              key={m.person.id}
+              onPress={() => selectPerson(m.person)}
+              style={({ pressed }) => [styles.listRow, { borderColor: theme.border }, pressed && { opacity: 0.6 }]}>
+              <Avatar name={m.person.name} uri={m.person.avatar} size={44} />
+              <View style={styles.flex}>
+                <AppText variant="callout">{m.person.name}</AppText>
+                <AppText variant="footnote" tone="secondary" numberOfLines={1}>
+                  {m.person.headline}
+                </AppText>
+              </View>
+              <AppText variant="footnote" color={clusterColor}>
+                {m.overall}%
+              </AppText>
+            </Pressable>
+          ))}
+        </ScrollView>
+      );
+    return (
+      <View style={styles.center} onLayout={fitCanvas}>
+        <NetworkOrbit
+          width={canvas}
+          height={canvas}
+          user={user}
+          constellation={cluster}
+          members={members}
+          events={clusterEvents}
+          inviteMode={inviteMode}
+          selectedIds={selectedIds}
+          onToggleSelect={toggleSelect}
+          onSelectPerson={selectPerson}
+          onSelectEvent={(e) => router.push(`/event/${e.id}` as Href)}
+          onOverflow={() => setOverflowOpen(true)}
+          onEventOverflow={() => setEventOverflowOpen(true)}
+        />
+      </View>
+    );
+  }
+
+  function renderPerson(user: User, person: Person) {
+    return (
+      <ScrollView contentContainerStyle={styles.detail} showsVerticalScrollIndicator={false}>
+        <View style={styles.personHead}>
+          <Avatar name={person.name} uri={person.avatar} size={72} ring={clusterColor} />
+          <AppText variant="title3" rounded style={styles.personName}>
+            {person.name}
+          </AppText>
+          <AppText variant="subhead" tone="secondary" center>
+            {person.headline}
+          </AppText>
+          <View style={[styles.scorePill, { backgroundColor: theme.surfaceSunken }]}>
+            <Ionicons name="pulse" size={14} color={clusterColor} />
+            <AppText variant="footnote" color={clusterColor}>
+              {scores.get(person.id)?.overall ?? 0}% match
+            </AppText>
+          </View>
+        </View>
+
+        <Card padded style={styles.radarCard}>
+          <AppText variant="headline" style={styles.cardTitle}>
+            Why you match
+          </AppText>
+          <PersonRelevanceRadar score={scores.get(person.id) ?? relevanceScore(user, person)} color={clusterColor} />
+        </Card>
+
+        {personEvents.length > 0 ? (
+          <Card padded style={styles.radarCard}>
+            <AppText variant="headline" style={styles.cardTitle}>
+              Where your paths could cross
+            </AppText>
+            <View style={styles.events}>
+              {personEvents.map((e) => (
+                <Pressable
+                  key={e.id}
+                  onPress={() => router.push(`/event/${e.id}` as Href)}
+                  style={({ pressed }) => [styles.eventRow, pressed && { opacity: 0.6 }]}>
+                  <Image source={{ uri: e.cover }} style={styles.eventThumb} contentFit="cover" />
+                  <View style={styles.flex}>
+                    <AppText variant="callout" numberOfLines={1}>
+                      {e.title}
+                    </AppText>
+                    <AppText variant="footnote" tone="secondary">
+                      {formatEventDate(e.startsAt)} · {e.city}
+                    </AppText>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={theme.textTertiary} />
+                </Pressable>
+              ))}
+            </View>
+          </Card>
+        ) : null}
+
+        <View style={styles.actions}>
+          <Button
+            label="Message"
+            icon="chatbubble-ellipses-outline"
+            onPress={() => router.push(`/chat/${person.id}` as Href)}
+          />
+          <Button
+            label="View full profile"
+            variant="secondary"
+            icon="person-outline"
+            onPress={() => router.push(`/person/${person.id}` as Href)}
+          />
+        </View>
+      </ScrollView>
+    );
+  }
+
+  function renderMap(user: User) {
+    if (loading)
+      return (
         <View style={styles.center}>
           <ActivityIndicator color={theme.primary} />
         </View>
-      ) : constellations.length === 0 ? (
+      );
+    if (constellations.length === 0)
+      return (
         <View style={styles.center}>
           <Ionicons name="planet-outline" size={56} color={theme.textTertiary} />
           <AppText variant="title3" center style={styles.emptyTitle}>
@@ -384,7 +527,9 @@ export default function NetworkMap() {
           </AppText>
           <Button label="Find people" icon="compass-outline" onPress={() => router.push('/(app)/discover' as Href)} />
         </View>
-      ) : level === 'galaxy' ? (
+      );
+    if (level === 'galaxy')
+      return (
         <View style={styles.center} onLayout={fitCanvas}>
           <NetworkGalaxy
             width={canvas}
@@ -397,176 +542,75 @@ export default function NetworkMap() {
             onSelect={selectCluster}
           />
         </View>
-      ) : level === 'orbit' && cluster ? (
-        orbitView === 'problems' ? (
-          <ProblemBoard
-            subject={cluster.kind === 'interest' || cluster.kind === 'role' ? cluster.label : null}
-            memberIds={cluster.memberIds}
-            viewer={user}
-            onOpenSubject={openSubject}
-          />
-        ) : orbitView === 'timeline' ? (
-          <EventTimeline
-            events={clusterEvents}
-            emptyLabel={`No events tagged ${cluster.label} yet.`}
-            onSelect={(e) => router.push(`/event/${e.id}` as Href)}
-          />
-        ) : overflowOpen ? (
-          <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
-            {members.map((m) => (
-              <Pressable
-                key={m.person.id}
-                onPress={() => selectPerson(m.person)}
-                style={({ pressed }) => [styles.listRow, { borderColor: theme.border }, pressed && { opacity: 0.6 }]}>
-                <Avatar name={m.person.name} uri={m.person.avatar} size={44} />
-                <View style={styles.flex}>
-                  <AppText variant="callout">{m.person.name}</AppText>
-                  <AppText variant="footnote" tone="secondary" numberOfLines={1}>
-                    {m.person.headline}
-                  </AppText>
-                </View>
-                <AppText variant="footnote" color={clusterColor}>
-                  {m.overall}%
-                </AppText>
-              </Pressable>
-            ))}
-          </ScrollView>
-        ) : (
-          <View style={styles.center} onLayout={fitCanvas}>
-            <NetworkOrbit
-              width={canvas}
-              height={canvas}
-              user={user}
-              constellation={cluster}
-              members={members}
-              events={clusterEvents}
-              inviteMode={inviteMode}
-              selectedIds={selectedIds}
-              onToggleSelect={toggleSelect}
-              onSelectPerson={selectPerson}
-              onSelectEvent={(e) => router.push(`/event/${e.id}` as Href)}
-              onOverflow={() => setOverflowOpen(true)}
-              onEventOverflow={() => setEventOverflowOpen(true)}
-            />
-          </View>
-        )
-      ) : level === 'person' && person ? (
-        <ScrollView contentContainerStyle={styles.detail} showsVerticalScrollIndicator={false}>
-          <View style={styles.personHead}>
-            <Avatar name={person.name} uri={person.avatar} size={72} ring={clusterColor} />
-            <AppText variant="title3" rounded style={styles.personName}>
-              {person.name}
-            </AppText>
-            <AppText variant="subhead" tone="secondary" center>
-              {person.headline}
-            </AppText>
-            <View style={[styles.scorePill, { backgroundColor: theme.surfaceSunken }]}>
-              <Ionicons name="pulse" size={14} color={clusterColor} />
-              <AppText variant="footnote" color={clusterColor}>
-                {scores.get(person.id)?.overall ?? 0}% match
+      );
+    if (level === 'orbit' && cluster) return renderOrbit(user, cluster);
+    if (level === 'person' && person) return renderPerson(user, person);
+    return null;
+  }
+
+  function renderInvitations(user: User) {
+    return (
+      <>
+        {inviteMode ? (
+          <View style={[styles.inviteBar, { backgroundColor: theme.surfaceElevated, borderTopColor: theme.border }]}>
+            <View style={styles.flex}>
+              <AppText variant="headline">
+                {selectedPeople.length} {selectedPeople.length === 1 ? 'person' : 'people'} selected
+              </AppText>
+              <AppText variant="footnote" tone="tertiary" numberOfLines={1}>
+                {selectedPeople.length > 0 ? 'Add more, or choose an event' : 'Tap people to add them'}
               </AppText>
             </View>
+            <View style={styles.inviteBtn}>
+              <Button
+                label="Choose event"
+                icon="calendar-outline"
+                disabled={selectedPeople.length === 0}
+                onPress={() => setEventPickerOpen(true)}
+              />
+            </View>
           </View>
+        ) : null}
 
-          <Card padded style={styles.radarCard}>
-            <AppText variant="headline" style={styles.cardTitle}>
-              Why you match
-            </AppText>
-            <PersonRelevanceRadar score={scores.get(person.id) ?? relevanceScore(user, person)} color={clusterColor} />
-          </Card>
+        <EventPickerSheet
+          visible={eventPickerOpen}
+          events={clusterEvents}
+          onClose={() => setEventPickerOpen(false)}
+          onPick={(e) => {
+            setEventPickerOpen(false);
+            setInviteEvent(e);
+          }}
+        />
+        <EventPickerSheet
+          visible={eventOverflowOpen}
+          title={cluster ? `More in ${cluster.label}` : 'More events'}
+          emptyLabel="No more events in this constellation."
+          events={clusterEvents.slice(EVENT_ORBIT_TOP_N)}
+          onClose={() => setEventOverflowOpen(false)}
+          onPick={(e) => {
+            setEventOverflowOpen(false);
+            router.push(`/event/${e.id}` as Href);
+          }}
+        />
+        <GroupInviteModal
+          visible={inviteEvent !== null}
+          user={user}
+          people={selectedPeople}
+          event={inviteEvent}
+          onClose={() => setInviteEvent(null)}
+          onStart={startGroup}
+        />
+      </>
+    );
+  }
 
-          {personEvents.length > 0 ? (
-            <Card padded style={styles.radarCard}>
-              <AppText variant="headline" style={styles.cardTitle}>
-                Where your paths could cross
-              </AppText>
-              <View style={styles.events}>
-                {personEvents.map((e) => (
-                  <Pressable
-                    key={e.id}
-                    onPress={() => router.push(`/event/${e.id}` as Href)}
-                    style={({ pressed }) => [styles.eventRow, pressed && { opacity: 0.6 }]}>
-                    <Image source={{ uri: e.cover }} style={styles.eventThumb} contentFit="cover" />
-                    <View style={styles.flex}>
-                      <AppText variant="callout" numberOfLines={1}>
-                        {e.title}
-                      </AppText>
-                      <AppText variant="footnote" tone="secondary">
-                        {formatEventDate(e.startsAt)} · {e.city}
-                      </AppText>
-                    </View>
-                    <Ionicons name="chevron-forward" size={18} color={theme.textTertiary} />
-                  </Pressable>
-                ))}
-              </View>
-            </Card>
-          ) : null}
+  return (
+    <View style={[styles.root, { backgroundColor: theme.background }]}>
+      {renderHeader(user)}
 
-          <View style={styles.actions}>
-            <Button
-              label="Message"
-              icon="chatbubble-ellipses-outline"
-              onPress={() => router.push(`/chat/${person.id}` as Href)}
-            />
-            <Button
-              label="View full profile"
-              variant="secondary"
-              icon="person-outline"
-              onPress={() => router.push(`/person/${person.id}` as Href)}
-            />
-          </View>
-        </ScrollView>
-      ) : null}
+      {renderMap(user)}
 
-      {inviteMode ? (
-        <View style={[styles.inviteBar, { backgroundColor: theme.surfaceElevated, borderTopColor: theme.border }]}>
-          <View style={styles.flex}>
-            <AppText variant="headline">
-              {selectedPeople.length} {selectedPeople.length === 1 ? 'person' : 'people'} selected
-            </AppText>
-            <AppText variant="footnote" tone="tertiary" numberOfLines={1}>
-              {selectedPeople.length > 0 ? 'Add more, or choose an event' : 'Tap people to add them'}
-            </AppText>
-          </View>
-          <View style={styles.inviteBtn}>
-            <Button
-              label="Choose event"
-              icon="calendar-outline"
-              disabled={selectedPeople.length === 0}
-              onPress={() => setEventPickerOpen(true)}
-            />
-          </View>
-        </View>
-      ) : null}
-
-      <EventPickerSheet
-        visible={eventPickerOpen}
-        events={cluster ? (eventsByCluster.get(cluster.id) ?? []) : []}
-        onClose={() => setEventPickerOpen(false)}
-        onPick={(e) => {
-          setEventPickerOpen(false);
-          setInviteEvent(e);
-        }}
-      />
-      <EventPickerSheet
-        visible={eventOverflowOpen}
-        title={cluster ? `More in ${cluster.label}` : 'More events'}
-        emptyLabel="No more events in this constellation."
-        events={cluster ? (eventsByCluster.get(cluster.id) ?? []).slice(EVENT_ORBIT_TOP_N) : []}
-        onClose={() => setEventOverflowOpen(false)}
-        onPick={(e) => {
-          setEventOverflowOpen(false);
-          router.push(`/event/${e.id}` as Href);
-        }}
-      />
-      <GroupInviteModal
-        visible={inviteEvent !== null}
-        user={user}
-        people={selectedPeople}
-        event={inviteEvent}
-        onClose={() => setInviteEvent(null)}
-        onStart={startGroup}
-      />
+      {renderInvitations(user)}
     </View>
   );
 }
