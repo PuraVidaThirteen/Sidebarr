@@ -91,6 +91,26 @@ const viewer = CURRENT_USER;
   check('next week on Friday is next Friday 28 Aug', ymd(g.startsAt) === '2026-08-28', ymd(g.startsAt));
 }
 
+const dateCases: [string, string, number, number][] = [
+  ['Coffee Wednesday', '2026-08-26', 10, 0],
+  ['Dinner Wednesday', '2026-08-19', 19, 0],
+  ['Coffee this weekend', '2026-08-22', 10, 0],
+  ['Coffee next weekend', '2026-08-29', 10, 0],
+  ['Lunch tomorrow 12am', '2026-08-20', 0, 0],
+  ['Lunch tomorrow 12pm', '2026-08-20', 12, 0],
+  ['Dinner tomorrow 7:30pm', '2026-08-20', 19, 30],
+  ['Lunch next week 2026-09-02', '2026-09-02', 12, 0],
+  ['Lunch tomorrow September 3', '2026-09-03', 12, 0],
+  ['Lunch tomorrow 2026-99-99', '2026-08-20', 12, 0],
+];
+
+for (const [ask, date, expectedHour, minute] of dateCases) {
+  const { startsAt } = parseGatheringAsk(ask, viewer, NOW);
+  if (!startsAt) throw new Error(`Missing start time for ${ask}`);
+  const time = new Date(startsAt);
+  check(ask, ymd(startsAt) === date && time.getHours() === expectedHour && time.getMinutes() === minute, startsAt);
+}
+
 if (failed) {
   console.log(`\n${failed} failed`);
   process.exit(1);

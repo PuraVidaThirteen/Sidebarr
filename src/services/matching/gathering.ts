@@ -62,114 +62,109 @@ function titleCaseWeekday(raw: string): string {
   return raw.replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function parseWhen(ask: string, vibeHour: number, now: Date): { startsAt: Date; label: string } {
-  const blob = lc(ask);
-  let day: Date | null = null;
-  let label = '';
+type GatheringDay = { day: Date; label: string };
 
-  if (/\btonight\b/.test(blob) || /\btoday\b/.test(blob)) {
-    day = new Date(now);
-    label = /\btonight\b/.test(blob) ? 'Tonight' : 'Today';
-  } else if (/\btomorrow\b/.test(blob)) {
-    day = new Date(now);
-    day.setDate(day.getDate() + 1);
-    label = 'Tomorrow';
-  } else if (/\bthis weekend\b/.test(blob)) {
-    day = nextWeekday(now, 6, 0);
-    if (day.getTime() <= now.getTime()) day = nextWeekday(now, 6, 1);
-    label = 'This weekend';
-  } else if (/\bnext weekend\b/.test(blob)) {
-    day = nextWeekday(now, 6, 1);
-    label = 'Next weekend';
-  } else if (/\bin\s+(a|one|1)\s+weeks?\b/.test(blob)) {
-    day = new Date(now);
-    day.setDate(day.getDate() + 7);
-    label = 'In a week';
-  } else if (/\bin\s+(two|2)\s+weeks?\b/.test(blob)) {
-    day = new Date(now);
-    day.setDate(day.getDate() + 14);
-    label = 'In two weeks';
-  } else {
-    const inDays = /\bin\s+(\d{1,2})\s+days?\b/.exec(blob);
-    if (inDays) {
-      const n = Number(inDays[1]);
-      day = new Date(now);
-      day.setDate(day.getDate() + n);
-      label = n === 1 ? 'Tomorrow' : `In ${n} days`;
-    }
+function daysFrom(now: Date, days: number, label: string): GatheringDay {
+  const day = new Date(now);
+  day.setDate(day.getDate() + days);
+  return { day, label };
+}
+
+function weekendDay(blob: string, now: Date): GatheringDay | null {
+  if (/\bthis weekend\b/.test(blob)) {
+    const saturday = nextWeekday(now, 6, 0);
+    const day = saturday.getTime() <= now.getTime() ? nextWeekday(now, 6, 1) : saturday;
+    return { day, label: 'This weekend' };
   }
+  if (/\bnext weekend\b/.test(blob)) return { day: nextWeekday(now, 6, 1), label: 'Next weekend' };
+  return null;
+}
 
-  // Named weekdays beat a generic "next week" ("lunch next week on Friday").
-  if (!day) {
-    const nextWeek = /\bnext week\b/.test(blob);
-    const next = /\bnext\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/.exec(blob);
-    const thisWd = /\bthis\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/.exec(blob);
-    const plain = /\b(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/.exec(blob);
-    const hit = next ?? thisWd ?? plain;
-    if (hit) {
-      const wd = WEEKDAYS.indexOf(hit[1] ?? hit[0]);
-      const offset = next || (nextWeek && !thisWd) ? 1 : 0;
-      day = nextWeekday(now, wd, offset);
-      if (!next && !nextWeek && atHour(day, vibeHour).getTime() <= now.getTime()) {
-        day = nextWeekday(now, wd, 1);
-      }
-      const name = titleCaseWeekday(hit[1] ?? hit[0] ?? '');
-      label = next || (nextWeek && !thisWd) ? `Next ${name}` : thisWd ? `This ${name}` : name;
-    }
+function relativeDay(blob: string, now: Date): GatheringDay | null {
+  if (/\btonight\b/.test(blob)) return { day: new Date(now), label: 'Tonight' };
+  if (/\btoday\b/.test(blob)) return { day: new Date(now), label: 'Today' };
+  if (/\btomorrow\b/.test(blob)) return daysFrom(now, 1, 'Tomorrow');
+  const weekend = weekendDay(blob, now);
+  if (weekend) return weekend;
+  if (/\bin\s+(a|one|1)\s+weeks?\b/.test(blob)) return daysFrom(now, 7, 'In a week');
+  if (/\bin\s+(two|2)\s+weeks?\b/.test(blob)) return daysFrom(now, 14, 'In two weeks');
+
+  const inDays = /\bin\s+(\d{1,2})\s+days?\b/.exec(blob);
+  if (!inDays) return null;
+  const days = Number(inDays[1]);
+  return daysFrom(now, days, days === 1 ? 'Tomorrow' : `In ${days} days`);
+}
+
+function weekdayDay(blob: string, now: Date, vibeHour: number): GatheringDay | null {
+  const nextWeek = /\bnext week\b/.test(blob);
+  const next = /\bnext\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/.exec(blob);
+  const thisWeekday = /\bthis\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/.exec(blob);
+  const hit = next ?? thisWeekday ?? /\b(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/.exec(blob);
+  if (!hit) return null;
+
+  const weekday = WEEKDAYS.indexOf(hit[1]);
+  const name = titleCaseWeekday(hit[1]);
+  if (next || (nextWeek && !thisWeekday)) {
+    return { day: nextWeekday(now, weekday, 1), label: `Next ${name}` };
   }
-
-  if (!day && /\bnext week\b/.test(blob)) {
-    day = new Date(now);
-    day.setDate(day.getDate() + 7);
-    label = 'Next week';
+  let day = nextWeekday(now, weekday, 0);
+  if (!nextWeek && atHour(day, vibeHour).getTime() <= now.getTime()) {
+    day = nextWeekday(now, weekday, 1);
   }
+  return { day, label: thisWeekday ? `This ${name}` : name };
+}
 
-  const iso = /\b(\d{4}-\d{2}-\d{2})\b/.exec(blob);
-  if (iso) {
-    const parsed = new Date(`${iso[1]}T${String(vibeHour).padStart(2, '0')}:00:00`);
-    if (!Number.isNaN(parsed.getTime())) {
-      day = parsed;
-      label = iso[1];
-    }
-  }
-
+function monthDay(blob: string, now: Date, vibeHour: number): GatheringDay | null {
   const md =
     /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(\d{1,2})\b/.exec(
       blob,
     );
-  if (md) {
-    const month = MONTHS[md[1]];
-    const date = Number(md[2]);
-    if (month != null && date >= 1 && date <= 31) {
-      const parsed = new Date(now.getFullYear(), month, date, vibeHour, 0, 0, 0);
-      if (parsed.getTime() < now.getTime() - 12 * 3600_000) parsed.setFullYear(parsed.getFullYear() + 1);
-      day = parsed;
-      label = parsed.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-    }
-  }
+  if (!md) return null;
+  const month = MONTHS[md[1]];
+  const date = Number(md[2]);
+  if (month == null || date < 1 || date > 31) return null;
+  const day = new Date(now.getFullYear(), month, date, vibeHour, 0, 0, 0);
+  if (day.getTime() < now.getTime() - 12 * 3600_000) day.setFullYear(day.getFullYear() + 1);
+  return { day, label: day.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) };
+}
 
-  let hour = vibeHour;
-  let minute = 0;
+function isoDay(blob: string, vibeHour: number): GatheringDay | null {
+  const iso = /\b(\d{4}-\d{2}-\d{2})\b/.exec(blob);
+  if (!iso) return null;
+  const day = new Date(`${iso[1]}T${String(vibeHour).padStart(2, '0')}:00:00`);
+  return Number.isNaN(day.getTime()) ? null : { day, label: iso[1] };
+}
+
+function clockHour(hour: number, period: string | undefined): number {
+  if (period === 'pm' && hour < 12) return hour + 12;
+  if (period === 'am' && hour === 12) return 0;
+  return hour;
+}
+
+function parseTime(blob: string, vibeHour: number) {
   const hm = /\b(\d{1,2}):(\d{2})\s*(am|pm)?\b/.exec(blob);
+  if (hm) return { hour: clockHour(Number(hm[1]), hm[3]), minute: Number(hm[2]) };
   const ap = /\b(\d{1,2})\s*(am|pm)\b/.exec(blob);
-  if (hm) {
-    hour = Number(hm[1]);
-    minute = Number(hm[2]);
-    if (hm[3] === 'pm' && hour < 12) hour += 12;
-    if (hm[3] === 'am' && hour === 12) hour = 0;
-  } else if (ap) {
-    hour = Number(ap[1]);
-    if (ap[2] === 'pm' && hour < 12) hour += 12;
-    if (ap[2] === 'am' && hour === 12) hour = 0;
-  } else if (/\bnoon\b/.test(blob)) {
-    hour = 12;
-  } else if (/\bmorning\b/.test(blob)) {
-    hour = 10;
-  } else if (/\bafternoon\b/.test(blob)) {
-    hour = 15;
-  } else if (/\bevening\b/.test(blob)) {
-    hour = 18;
-  }
+  if (ap) return { hour: clockHour(Number(ap[1]), ap[2]), minute: 0 };
+  if (/\bnoon\b/.test(blob)) return { hour: 12, minute: 0 };
+  if (/\bmorning\b/.test(blob)) return { hour: 10, minute: 0 };
+  if (/\bafternoon\b/.test(blob)) return { hour: 15, minute: 0 };
+  if (/\bevening\b/.test(blob)) return { hour: 18, minute: 0 };
+  return { hour: vibeHour, minute: 0 };
+}
+
+function parseWhen(ask: string, vibeHour: number, now: Date): { startsAt: Date; label: string } {
+  const blob = lc(ask);
+  // Explicit dates override relative phrases. Named weekdays beat a generic "next week".
+  const chosen =
+    monthDay(blob, now, vibeHour) ??
+    isoDay(blob, vibeHour) ??
+    relativeDay(blob, now) ??
+    weekdayDay(blob, now, vibeHour) ??
+    (/\bnext week\b/.test(blob) ? daysFrom(now, 7, 'Next week') : null);
+  const { hour, minute } = parseTime(blob, vibeHour);
+  const day = chosen?.day;
+  const label = chosen?.label;
 
   if (!day) {
     const suggested = new Date(now);
