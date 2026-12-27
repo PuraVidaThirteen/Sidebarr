@@ -5,9 +5,10 @@
  *   npm run submit:ios
  *   npm run submit:ios -- --latest     extra options go to eas submit
  *
- * `npm run submit:ios` loads .env first, so EAS gets the App Store Connect API key
- * from EXPO_ASC_KEY_ID, EXPO_ASC_ISSUER_ID and EXPO_ASC_API_KEY_PATH. EAS does
- * not read .env on its own.
+ * `npm run submit:ios` loads .env first. eas.json's production submit profile
+ * reads the App Store Connect API key from EXPO_ASC_KEY_ID, EXPO_ASC_ISSUER_ID and
+ * EXPO_ASC_API_KEY_PATH ("$EXPO_ASC_..." values), so no key needs to be stored on
+ * EAS. EAS does not read .env on its own.
  */
 import { spawnSync } from 'node:child_process';
 
