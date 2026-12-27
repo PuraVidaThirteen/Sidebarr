@@ -13,6 +13,10 @@ npx eas-cli build --platform ios --profile production
 npm run submit:ios
 ```
 
+Production and TestFlight builds use the EAS image `macos-tahoe-26.6-xcode-27.2` (set in `eas.json`),
+because from April 2027 Apple only accepts apps built with the iOS 27 SDK. Xcode 27 apps need the
+UIKit scene life cycle, which `plugins/withIosScene.js` provides.
+
 `npm run submit:ios` runs `eas submit` with the App Store Connect API key from `.env`
 (`EXPO_ASC_KEY_ID`, `EXPO_ASC_ISSUER_ID`, `EXPO_ASC_API_KEY_PATH`). Plain
 `npx eas-cli submit` doesn't read `.env`, so it would ask for the key.
